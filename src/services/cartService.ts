@@ -25,17 +25,24 @@ export const addToCart = async (product: any) => {
   const cartRef = collection(db, "users", user.uid, "cart");
   const q = query(cartRef, where("productId", "==", productId));
   const snapshot = await getDocs(q);
+  const incomingSellerId = String(product?.sellerId ?? "").trim();
 
   if (!snapshot.empty) {
     const existing = snapshot.docs[0];
     const currentQty = existing.data().quantity || 1;
-
-    await updateDoc(doc(db, "users", user.uid, "cart", existing.id), {
+    const updatePayload: Record<string, unknown> = {
       quantity: currentQty + quantityToAdd,
-    });
+    };
+
+    if (incomingSellerId) {
+      updatePayload.sellerId = incomingSellerId;
+    }
+
+    await updateDoc(doc(db, "users", user.uid, "cart", existing.id), updatePayload);
   } else {
     await addDoc(cartRef, {
       productId,
+      sellerId: incomingSellerId,
       title: product.title,
       price: product.price,
       image: product.image,

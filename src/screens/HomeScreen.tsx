@@ -65,8 +65,10 @@ type BrandItem = {
 
 type HomeProduct = {
   id: string;
+  sellerId?: string;
   brand: string;
   title: string;
+  description?: string;
   rating: number;
   reviews: number;
   price: number;
@@ -364,8 +366,12 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         setProducts(
           (data as any[]).map((item) => ({
             id: String(item.id ?? ""),
+            sellerId:
+              item.sellerId == null ? undefined : String(item.sellerId),
             brand: String(item.brand ?? ""),
             title: String(item.title ?? ""),
+            description:
+              item.description == null ? undefined : String(item.description),
             rating: Number(item.rating ?? 0),
             reviews: Number(item.reviews ?? 0),
             price: Number(item.price ?? 0),
@@ -473,6 +479,18 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                 navigation.navigate("WomenCollection");
               } else if (cat.name === "Men" && navigation) {
                 navigation.navigate("MenCollection");
+              } else if (cat.name === "Accessories" && navigation) {
+                navigation.navigate("AccessoriesCollection");
+              } else if (cat.name === "Shoes" && navigation) {
+                navigation.navigate("ShoesCollection");
+              } else if (cat.name === "Watches" && navigation) {
+                navigation.navigate("WatchesCollection");
+              } else if (cat.name === "Eyewear" && navigation) {
+                navigation.navigate("EyewearCollection");
+              } else if (cat.name === "Bags" && navigation) {
+                navigation.navigate("BagsCollection");
+              } else if (cat.name === "Beauty" && navigation) {
+                navigation.navigate("BeautyCollection");
               }
             }}
           >
@@ -536,7 +554,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           navigation &&
           navigation.navigate("ProductDetail", {
             product: item,
+            sellerId: item.sellerId,
             title: item.title,
+            description: item.description,
             brand: item.brand,
             image: item.image ?? "",
             price: item.price,

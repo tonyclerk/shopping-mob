@@ -1,4 +1,11 @@
-import { collection, addDoc, getDocs, deleteDoc, doc } from "firebase/firestore";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  getDoc,
+} from "firebase/firestore";
 import { db, auth } from "./firebase";
 
 export const placeOrder = async (shipping: any) => {
@@ -8,10 +15,37 @@ export const placeOrder = async (shipping: any) => {
   const cartRef = collection(db, "users", user.uid, "cart");
   const cartSnapshot = await getDocs(cartRef);
 
-  const items = cartSnapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
+  const items = await Promise.all(
+    cartSnapshot.docs.map(async (cartDoc) => {
+      const raw = cartDoc.data() as Record<string, unknown>;
+      const productId = String(raw.productId ?? "");
+      const existingSellerId = String(raw.sellerId ?? "").trim();
+
+      if (existingSellerId || !productId) {
+        return {
+          id: cartDoc.id,
+          ...raw,
+        };
+      }
+
+      let sellerId = "";
+      try {
+        const productRef = doc(db, "products", productId);
+        const productSnap = await getDoc(productRef);
+        if (productSnap.exists()) {
+          sellerId = String(productSnap.data().sellerId ?? "").trim();
+        }
+      } catch (error) {
+        console.log("Failed to resolve sellerId for order item:", error);
+      }
+
+      return {
+        id: cartDoc.id,
+        ...raw,
+        sellerId,
+      };
+    }),
+  );
 
   const total = items.reduce(
     (sum: number, item: any) => sum + item.price * item.quantity,

@@ -1,5 +1,6 @@
 import React from "react";
 import { Pressable, Text, StyleSheet } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 
 type Props = {
   text: string;
@@ -8,14 +9,24 @@ type Props = {
 };
 
 export const FilterPill: React.FC<Props> = ({ text, activeFilters, toggleFilter }) => {
+  const { isDark } = useTheme();
   const active = activeFilters.includes(text);
+  const theme = {
+    border: isDark ? "#374151" : "#E5E7EB",
+    bg: isDark ? "#1F2937" : "#fff",
+    text: isDark ? "#D1D5DB" : "#4A5565",
+  };
 
   return (
     <Pressable
       onPress={() => toggleFilter(text)}
-      style={[styles.pill, active && styles.active]}
+      style={[
+        styles.pill,
+        { borderColor: theme.border, backgroundColor: theme.bg },
+        active && styles.active,
+      ]}
     >
-      <Text style={[styles.text, active && styles.activeText]}>{text}</Text>
+      <Text style={[styles.text, { color: theme.text }, active && styles.activeText]}>{text}</Text>
     </Pressable>
   );
 };
@@ -26,9 +37,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
     marginRight: 10,
-    backgroundColor: "#fff",
   },
   active: {
     backgroundColor: "#D4AF37",

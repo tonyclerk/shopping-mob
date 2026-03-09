@@ -1,29 +1,41 @@
-import React from "react";
 import { useNavigation } from "@react-navigation/native";
-import { View, Text, Image, StyleSheet, Pressable } from "react-native";
+import React from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 import { Product } from "../types/product";
-import { colors } from "../theme/colors";
-
 
 export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
   const navigation = useNavigation<any>();
+  const { isDark } = useTheme();
+
   const imageSource =
     typeof product.image === "string" ? { uri: product.image } : product.image;
 
+  const theme = {
+    card: isDark ? "#1E1E1E" : "#fff",
+    text: isDark ? "#F9FAFB" : "#111827",
+    textSecondary: isDark ? "#9CA3AF" : "#6A7282",
+    border: isDark ? "#374151" : "#E5E7EB",
+  };
+
   return (
     <Pressable
-  style={styles.card}
-  onPress={() =>
-    navigation.navigate("ProductDetail", {
-      title: product.title,
-      image: product.image,
-      rating: product.rating,
-      reviews: product.reviews,
-      price: product.price,
-      colors  : product.colors,
-    })
-  }
->
+      style={[styles.card, { backgroundColor: theme.card }]}
+      onPress={() =>
+        navigation.navigate("ProductDetail", {
+          id: (product as any).id,
+          productId: (product as any).productId,
+          sellerId: (product as any).sellerId,
+          title: product.title,
+          image: product.image,
+          rating: product.rating,
+          reviews: product.reviews,
+          price: product.price,
+          description: (product as any).description,
+          colors: product.colors,
+        })
+      }
+    >
       <Image source={imageSource} style={styles.image} />
 
       {product.hasSale && (
@@ -33,22 +45,36 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
       )}
 
       <View style={styles.info}>
-        <Text style={styles.title}>{product.title}</Text>
+        <Text style={[styles.title, { color: theme.text }]}>
+          {product.title}
+        </Text>
 
-        <Text style={styles.rating}>
-          ⭐ {product.rating} ({product.reviews})
+        <Text style={[styles.rating, { color: theme.textSecondary }]}>
+          Rating {product.rating} ({product.reviews})
         </Text>
 
         <View style={styles.priceRow}>
-          <Text style={styles.price}>${product.price}</Text>
-          {product.originalPrice && (
-            <Text style={styles.originalPrice}>${product.originalPrice}</Text>
+          <Text style={[styles.price, { color: theme.text }]}>
+            ${product.price}
+          </Text>
+          {product.originalPrice != null && product.originalPrice > 0 && (
+            <Text
+              style={[styles.originalPrice, { color: theme.textSecondary }]}
+            >
+              ${product.originalPrice}
+            </Text>
           )}
         </View>
 
         <View style={styles.colors}>
           {(product.colors ?? []).map((c, i) => (
-            <View key={i} style={[styles.colorDot, { backgroundColor: c }]} />
+            <View
+              key={i}
+              style={[
+                styles.colorDot,
+                { backgroundColor: c, borderColor: theme.border },
+              ]}
+            />
           ))}
         </View>
       </View>
@@ -56,11 +82,9 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
   );
 };
 
-
 const styles = StyleSheet.create({
   card: {
     width: "48%",
-    backgroundColor: "#fff",
     borderRadius: 16,
     marginBottom: 20,
     overflow: "hidden",
@@ -77,7 +101,6 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   rating: {
-    color: "#6A7282",
     marginBottom: 6,
   },
   priceRow: {
@@ -91,7 +114,6 @@ const styles = StyleSheet.create({
   originalPrice: {
     marginLeft: 10,
     textDecorationLine: "line-through",
-    color: "#6A7282",
   },
   colors: {
     flexDirection: "row",
@@ -103,7 +125,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginRight: 6,
     borderWidth: 2,
-    borderColor: "#E5E7EB",
   },
   saleBadge: {
     position: "absolute",

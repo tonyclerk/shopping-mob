@@ -1,161 +1,177 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
+  Alert,
+  Platform,
   SafeAreaView,
+  ScrollView,
+  StatusBar,
   StyleSheet,
+  Text,
+  ToastAndroid,
+  TouchableOpacity,
+  View,
+  Image,
   useColorScheme,
   useWindowDimensions,
-  StatusBar,
-  ToastAndroid,
-  Platform,
-  Alert,
-} from 'react-native';
-
-// Uncomment when using React Navigation:
-// import { useNavigation } from '@react-navigation/native';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+} from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import { addToCart } from "../services/cartService";
+import { getWishlistItems, removeWishlistItem } from "../services/wishlistService";
 
 interface WishlistItem {
   id: string;
-  image: string;
+  productId: string;
+  image?: string;
   title: string;
-  category: string;
-  price: string;
+  category?: string;
+  price: number;
 }
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
-
-const INITIAL_ITEMS: WishlistItem[] = [
-  {
-    id: '1',
-    image: 'golden_silk_evening_dress.jpg',
-    title: 'Golden Silk Evening Dress',
-    category: 'Women',
-    price: '$250',
-  },
-  {
-    id: '2',
-    image: 'luxury_gold_chronograph.jpg',
-    title: 'Luxury Gold Chronograph',
-    category: 'Accessories',
-    price: '$599',
-  },
-  {
-    id: '3',
-    image: 'silk_heritage_scarf.jpg',
-    title: 'Silk Heritage Scarf',
-    category: 'Accessories',
-    price: '$180',
-  },
-];
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-// Mirrors Flutter's ScaffoldMessenger.showSnackBar
 const showToast = (message: string) => {
-  if (Platform.OS === 'android') {
+  if (Platform.OS === "android") {
     ToastAndroid.show(message, ToastAndroid.SHORT);
   } else {
-    Alert.alert('', message);
+    Alert.alert("", message);
   }
 };
 
-// ─── Screen ───────────────────────────────────────────────────────────────────
-
-export function WishlistScreen() {
+export function WishlistScreen({ navigation }: any) {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = colorScheme === "dark";
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
-  // Mirrors Flutter's final List<Map<String, dynamic>> wishlistItems + setState remove
-  const [items, setItems] = useState<WishlistItem[]>(INITIAL_ITEMS);
+  const [items, setItems] = useState<WishlistItem[]>([]);
 
-  const handleRemove = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+  const loadWishlist = useCallback(async () => {
+    try {
+      const data = await getWishlistItems();
+      const mapped = (data as any[]).map((item) => ({
+        id: String(item.id ?? ""),
+        productId: String(item.productId ?? item.id ?? ""),
+        image: item.image == null ? "" : String(item.image),
+        title: String(item.title ?? ""),
+        category: item.category == null ? "" : String(item.category),
+        price: Number(item.price ?? 0),
+      }));
+      setItems(mapped);
+    } catch (error) {
+      console.log("Load wishlist failed:", error);
+      setItems([]);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadWishlist();
+    }, [loadWishlist]),
+  );
+
+  const handleRemove = async (wishlistDocId: string) => {
+    try {
+      await removeWishlistItem(wishlistDocId);
+      setItems((prev) => prev.filter((item) => item.id !== wishlistDocId));
+      showToast("Removed from wishlist");
+    } catch (error) {
+      console.log("Remove wishlist item failed:", error);
+      showToast("Failed to remove item");
+    }
   };
 
-  const handleAddToCart = (item: WishlistItem) => {
-    showToast(`${item.title} added to cart`);
+  const handleAddToCart = async (item: WishlistItem) => {
+    try {
+      await addToCart({
+        id: item.productId,
+        productId: item.productId,
+        title: item.title,
+        price: item.price,
+        image: item.image,
+        quantity: 1,
+      });
+      showToast(`${item.title} added to cart`);
+    } catch (error) {
+      console.log("Wishlist add to cart failed:", error);
+      showToast("Failed to add item to cart");
+    }
   };
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[styles.safeArea, { backgroundColor: isDark ? "#121212" : "#F8FAFC" }]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
-      {/* ── Header ── */}
       <View
         style={[
           styles.header,
           {
             height: sh(65),
             paddingHorizontal: sw(15.99),
-            backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+            backgroundColor: isDark ? "rgba(30,30,30,0.8)" : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
           },
         ]}
       >
         <TouchableOpacity
-          onPress={() => { /* navigation.goBack() */ }}
+          onPress={() => navigation?.goBack?.()}
           style={[
             styles.backButton,
             {
               width: sw(35.98),
               height: sw(35.98),
               borderRadius: sw(35.98) / 2,
-              backgroundColor: isDark ? '#2A2A2A' : 'transparent',
+              backgroundColor: isDark ? "#2A2A2A" : "transparent",
             },
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={{ fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' }}>←</Text>
+          <Text style={{ fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }}>{"<-"}</Text>
         </TouchableOpacity>
 
         <View style={{ width: sw(15.99) }} />
 
-        <Text style={[styles.headerTitle, { fontSize: sw(20), color: isDark ? '#FFFFFF' : '#111827' }]}>
+        <Text style={[styles.headerTitle, { fontSize: sw(20), color: isDark ? "#FFFFFF" : "#111827" }]}>
           Wishlist
         </Text>
       </View>
 
-      {/* ── Scrollable wishlist cards ── */}
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: sw(16),
-          paddingVertical: sh(16),
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {items.map((item, index) => (
-          <View key={item.id}>
-            <WishlistCard
-              item={item}
-              onRemove={() => handleRemove(item.id)}
-              onAddToCart={() => handleAddToCart(item)}
-              sw={sw}
-              sh={sh}
-              isDark={isDark}
-            />
-            {index < items.length - 1 && <View style={{ height: sh(16) }} />}
-          </View>
-        ))}
-      </ScrollView>
+      {items.length === 0 ? (
+        <View style={styles.emptyWrap}>
+          <Text style={{ color: isDark ? "#D1D5DB" : "#6A7282", fontSize: sw(16) }}>
+            Your wishlist is empty.
+          </Text>
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: sw(16),
+            paddingVertical: sh(16),
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          {items.map((item, index) => (
+            <View key={item.id}>
+              <WishlistCard
+                item={item}
+                onRemove={() => handleRemove(item.id)}
+                onAddToCart={() => handleAddToCart(item)}
+                sw={sw}
+                sh={sh}
+                isDark={isDark}
+              />
+              {index < items.length - 1 && <View style={{ height: sh(16) }} />}
+            </View>
+          ))}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
-
-// ─── WishlistCard ─────────────────────────────────────────────────────────────
 
 interface WishlistCardProps {
   item: WishlistItem;
@@ -173,22 +189,12 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
         styles.card,
         {
           borderRadius: sw(16),
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+          borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
           maxHeight: sh(425.1),
-          ...(isDark
-            ? {}
-            : {
-                shadowColor: '#000',
-                shadowOpacity: 0.1,
-                shadowRadius: 3,
-                shadowOffset: { width: 0, height: 1 },
-                elevation: 2,
-              }),
         },
       ]}
     >
-      {/* ── Image area ── */}
       <View
         style={[
           styles.imageContainer,
@@ -196,14 +202,16 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
             height: sh(303.95),
             borderTopLeftRadius: sw(16),
             borderTopRightRadius: sw(16),
-            backgroundColor: isDark ? '#2A2A2A' : '#F3F4F6',
+            backgroundColor: isDark ? "#2A2A2A" : "#F3F4F6",
           },
         ]}
       >
-        {/* Product image placeholder — replace with <Image source={{ uri: item.image }} /> */}
-        <Text style={{ fontSize: sw(72), opacity: 0.4 }}>🖼️</Text>
+        {item.image ? (
+          <Image source={{ uri: item.image }} style={styles.itemImage} resizeMode="cover" />
+        ) : (
+          <Text style={{ fontSize: sw(28), color: isDark ? "#D1D5DB" : "#6A7282" }}>No image</Text>
+        )}
 
-        {/* Remove (×) button — top-right, absolutely positioned */}
         <TouchableOpacity
           onPress={onRemove}
           style={[
@@ -214,55 +222,48 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
               borderRadius: sw(27.96) / 2,
               right: sw(7.99),
               top: sh(7.99),
-              backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
+              backgroundColor: isDark ? "rgba(30,30,30,0.8)" : "rgba(255,255,255,0.8)",
             },
           ]}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         >
-          <Text style={{ fontSize: sw(13), color: isDark ? '#D1D5DB' : '#99A1AF' }}>✕</Text>
+          <Text style={{ fontSize: sw(13), color: isDark ? "#D1D5DB" : "#99A1AF" }}>X</Text>
         </TouchableOpacity>
       </View>
 
-      {/* ── Product details ── */}
       <View style={[styles.detailsContainer, { padding: sw(15.99) }]}>
-        {/* Title */}
         <Text
-          style={[styles.itemTitle, { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' }]}
+          style={[styles.itemTitle, { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" }]}
           numberOfLines={1}
         >
           {item.title}
         </Text>
 
-        {/* Category */}
-        <Text style={[styles.itemCategory, { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#6A7282' }]}>
-          {item.category}
+        <Text style={[styles.itemCategory, { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#6A7282" }]}>
+          {item.category || "General"}
         </Text>
 
         <View style={{ height: sh(8) }} />
 
-        {/* Price + Add to cart row */}
         <View style={styles.priceRow}>
-          <Text style={[styles.itemPrice, { fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' }]}>
-            {item.price}
+          <Text style={[styles.itemPrice, { fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }]}>
+            ${item.price}
           </Text>
 
-          {/* Add to cart pill button */}
           <TouchableOpacity
             onPress={onAddToCart}
             style={[
               styles.addButton,
               {
-                width: sw(70.47),
+                width: sw(90),
                 height: sh(31.99),
                 borderRadius: 1000,
-                backgroundColor: isDark ? '#FFFFFF' : '#111827',
+                backgroundColor: isDark ? "#FFFFFF" : "#111827",
               },
             ]}
             activeOpacity={0.85}
           >
-            <Text style={{ fontSize: sw(14), color: isDark ? '#111827' : '#FFFFFF' }}>🛍️</Text>
-            <View style={{ width: sw(4) }} />
-            <Text style={[styles.addButtonText, { fontSize: sw(12), color: isDark ? '#111827' : '#FFFFFF' }]}>
+            <Text style={[styles.addButtonText, { fontSize: sw(12), color: isDark ? "#111827" : "#FFFFFF" }]}>
               Add
             </Text>
           </TouchableOpacity>
@@ -272,74 +273,71 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  // Header
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderBottomWidth: 1.1,
   },
   backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontWeight: "700",
     lineHeight: 28,
   },
-  // Card
+  emptyWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   card: {
     borderWidth: 1.1,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
-  // Image area
   imageContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  itemImage: {
+    width: "100%",
+    height: "100%",
   },
   removeButton: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  // Details
   detailsContainer: {},
   itemTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontWeight: "700",
     lineHeight: 25,
   },
   itemCategory: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontWeight: "400",
     lineHeight: 16,
   },
   priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   itemPrice: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontWeight: "700",
     lineHeight: 24,
   },
   addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   addButtonText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontWeight: "600",
     lineHeight: 16,
   },
 });
 
-// default export for compatibility
 export default WishlistScreen;

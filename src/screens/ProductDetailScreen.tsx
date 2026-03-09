@@ -1,16 +1,22 @@
-import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  Dimensions,
-  Image,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
   View,
+  Text,
+  StyleSheet,
+  Image,
+  ScrollView,
+  SafeAreaView,
+  Pressable,
+  Dimensions,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { addToCart } from "../services/cartService";
+import { useTheme } from "../context/ThemeContext";
+import {
+  addToWishlist,
+  isWishlisted,
+  removeWishlistByProductId,
+} from "../services/wishlistService";
 
 const { width } = Dimensions.get("window");
 
@@ -20,18 +26,81 @@ type Props = {
 };
 
 const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { isDark } = useTheme();
+
+  const theme = {
+    bg: isDark ? "#121212" : "#FFFFFF",
+    surface: isDark ? "#1E1E1E" : "#F9FAFB",
+    text: isDark ? "#F9FAFB" : "#111827",
+    textSecondary: isDark ? "#9CA3AF" : "#6A7282",
+    border: isDark ? "#374151" : "#E5E7EB",
+    overlayCard: isDark ? "rgba(31,41,55,0.9)" : "#FFFFFFEE",
+    buttonBg: isDark ? "#D4AF37" : "#111827",
+    buttonText: isDark ? "#111827" : "#FFFFFF",
+    sizeSelectedBg: isDark ? "#D4AF37" : "#111827",
+    sizeSelectedText: isDark ? "#111827" : "#FFFFFF",
+  };
+
   const {
+    id = "",
+    productId = "",
+    product = undefined,
+    sellerId = "",
     brand = "",
     title = "",
     image = "",
     rating = 0,
     reviews = 0,
     price = 0,
+    description = "",
   } = route.params || {};
+
+  const resolvedProductId =
+    String(
+      id ||
+        productId ||
+        product?.id ||
+        product?.productId ||
+        title ||
+        "",
+    ).trim();
+  const resolvedImage =
+    typeof image === "string"
+      ? image
+      : typeof image?.uri === "string"
+        ? image.uri
+        : typeof product?.image === "string"
+          ? product.image
+          : typeof product?.image?.uri === "string"
+            ? product.image.uri
+            : "";
+  const resolvedSellerId = String(
+    sellerId || product?.sellerId || "",
+  ).trim();
+  const resolvedCategory = String(product?.category ?? route.params?.category ?? "");
+
+  const resolvedDescription =
+    String(description || product?.description || "").trim() ||
+    "Elevate your wardrobe with this premium piece. Crafted from the finest materials ensuring both style and durability.";
 
   const [quantity, setQuantity] = useState(1);
   const [selectedColor, setSelectedColor] = useState("Beige");
   const [selectedSize, setSelectedSize] = useState("M");
+  const [wishlisted, setWishlisted] = useState(false);
+
+  useEffect(() => {
+    const loadWishlistState = async () => {
+      try {
+        if (!resolvedProductId) return;
+        const exists = await isWishlisted(resolvedProductId);
+        setWishlisted(exists);
+      } catch (error) {
+        console.log("Wishlist state check failed:", error);
+      }
+    };
+
+    loadWishlistState();
+  }, [resolvedProductId]);
 
   const colors = [
     { name: "Beige", value: "#D2B48C" },
@@ -42,38 +111,34 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const sizes = ["XS", "S", "M", "L", "XL"];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* IMAGE SECTION */}
         <View style={styles.imageContainer}>
-          <Image source={{ uri: image }} style={styles.productImage} />
+          <Image source={{ uri: resolvedImage }} style={styles.productImage} />
 
-          <View style={styles.priceBadge}>
+          <View style={[styles.priceBadge, { backgroundColor: theme.overlayCard }]}>
             <Ionicons name="pricetag-outline" size={16} color="#D4AF37" />
-            <Text style={styles.priceBadgeText}>${price.toFixed(2)}</Text>
+            <Text style={[styles.priceBadgeText, { color: theme.text }]}>${price.toFixed(2)}</Text>
           </View>
         </View>
 
-        {/* CONTENT */}
         <View style={styles.content}>
           <Text style={styles.category}>WOMEN COLLECTION</Text>
-          <Text style={styles.title}>{title}</Text>
+          <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
 
           <View style={styles.ratingRow}>
-            <Text style={styles.rating}>⭐ {rating} / 5</Text>
-            <Text style={styles.reviews}>Read {reviews} reviews</Text>
+            <Text style={[styles.rating, { color: theme.text }]}>Rating {rating} / 5</Text>
+            <Text style={[styles.reviews, { color: theme.textSecondary }]}>Read {reviews} reviews</Text>
           </View>
 
-          {/* PRICE BOX */}
-          <View style={styles.priceBox}>
-            <Text style={styles.priceMain}>${price.toFixed(2)}</Text>
-            <Text style={styles.taxText}>
+          <View style={[styles.priceBox, { backgroundColor: theme.surface }]}>
+            <Text style={[styles.priceMain, { color: theme.text }]}>${price.toFixed(2)}</Text>
+            <Text style={[styles.taxText, { color: theme.textSecondary }]}>
               Includes taxes & duties. Free shipping over $500
             </Text>
           </View>
 
-          {/* COLOR */}
-          <Text style={styles.sectionLabel}>Color: {selectedColor}</Text>
+          <Text style={[styles.sectionLabel, { color: theme.text }]}>Color: {selectedColor}</Text>
 
           <View style={styles.colorRow}>
             {colors.map((c) => {
@@ -84,21 +149,23 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                   onPress={() => setSelectedColor(c.name)}
                   style={[
                     styles.colorOuter,
-                    selected && styles.colorOuterSelected,
+                    { borderColor: selected ? theme.text : "transparent" },
                   ]}
                 >
                   <View
-                    style={[styles.colorInner, { backgroundColor: c.value }]}
+                    style={[
+                      styles.colorInner,
+                      { backgroundColor: c.value, borderColor: theme.border },
+                    ]}
                   />
                 </Pressable>
               );
             })}
           </View>
 
-          {/* SIZE */}
           <View style={styles.sizeHeader}>
-            <Text style={styles.sectionLabel}>Size</Text>
-            <Text style={styles.sizeGuide}>Size Guide</Text>
+            <Text style={[styles.sectionLabel, { color: theme.text }]}>Size</Text>
+            <Text style={[styles.sizeGuide, { color: theme.textSecondary }]}>Size Guide</Text>
           </View>
 
           <View style={styles.sizeRow}>
@@ -108,12 +175,20 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                 <Pressable
                   key={s}
                   onPress={() => setSelectedSize(s)}
-                  style={[styles.sizeBox, selected && styles.sizeBoxSelected]}
+                  style={[
+                    styles.sizeBox,
+                    { borderColor: theme.border },
+                    selected && {
+                      backgroundColor: theme.sizeSelectedBg,
+                      borderColor: theme.sizeSelectedBg,
+                    },
+                  ]}
                 >
                   <Text
                     style={[
-                      styles.sizeTextSelected,
-                      selected && styles.sizeTextSelected,
+                      styles.sizeText,
+                      { color: theme.text },
+                      selected && { color: theme.sizeSelectedText },
                     ]}
                   >
                     {s}
@@ -123,61 +198,90 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             })}
           </View>
 
-          {/* QUANTITY */}
-          <View style={styles.quantityBox}>
-            <Pressable
-              onPress={() => quantity > 1 && setQuantity(quantity - 1)}
-            >
-              <Text style={styles.qtyButton}>−</Text>
+          <View style={[styles.quantityBox, { borderColor: theme.border }]}>
+            <Pressable onPress={() => quantity > 1 && setQuantity(quantity - 1)}>
+              <Text style={[styles.qtyButton, { color: theme.text }]}>-</Text>
             </Pressable>
 
-            <Text style={styles.qtyValue}>{quantity}</Text>
+            <Text style={[styles.qtyValue, { color: theme.text }]}>{quantity}</Text>
 
             <Pressable onPress={() => setQuantity(quantity + 1)}>
-              <Text style={styles.qtyButton}>+</Text>
+              <Text style={[styles.qtyButton, { color: theme.text }]}>+</Text>
             </Pressable>
           </View>
 
-          {/* ADD TO CART */}
           <Pressable
-            style={styles.addToCart}
+            style={[styles.addToCart, { backgroundColor: theme.buttonBg }]}
             onPress={async () => {
-              await addToCart({
-                title,
-                brand,
-                image,
-                price,
-                quantity,
-                color: selectedColor,
-                size: selectedSize,
-              });
+              try {
+                await addToCart({
+                  id: resolvedProductId,
+                  productId: resolvedProductId,
+                  sellerId: resolvedSellerId,
+                  title,
+                  brand,
+                  image: resolvedImage,
+                  price,
+                  quantity,
+                  color: selectedColor,
+                  size: selectedSize,
+                });
 
-              navigation.navigate("Cart");
+                navigation.navigate("Cart");
+              } catch (error) {
+                console.log("Add to cart failed:", error);
+              }
             }}
           >
-            <Text style={styles.addToCartText}>
+            <Text style={[styles.addToCartText, { color: theme.buttonText }]}>
               Add to Cart - ${(price * quantity).toFixed(2)}
             </Text>
           </Pressable>
 
-          {/* DESCRIPTION */}
-          <Text style={styles.sectionTitle}>Description</Text>
-          <Text style={styles.description}>
-            Elevate your wardrobe with this premium piece. Crafted from the
-            finest materials ensuring both style and durability.
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Description</Text>
+          <Text style={[styles.description, { color: theme.textSecondary }]}>
+            {resolvedDescription}
           </Text>
         </View>
       </ScrollView>
 
-      {/* FIXED HEADER */}
       <View style={styles.header}>
         <Pressable onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={22} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
 
         <View style={styles.headerIcons}>
-          <Ionicons name="share-outline" size={22} />
-          <Ionicons name="heart-outline" size={22} />
+          <Ionicons name="share-outline" size={22} color={theme.text} />
+          <Pressable
+            onPress={async () => {
+              try {
+                if (!resolvedProductId) return;
+
+                if (wishlisted) {
+                  await removeWishlistByProductId(resolvedProductId);
+                  setWishlisted(false);
+                } else {
+                  await addToWishlist({
+                    id: resolvedProductId,
+                    productId: resolvedProductId,
+                    title,
+                    price,
+                    image: resolvedImage,
+                    category: resolvedCategory,
+                  });
+                  setWishlisted(true);
+                }
+              } catch (error) {
+                console.log("Wishlist update failed:", error);
+              }
+            }}
+          >
+            <Ionicons
+              name={wishlisted ? "heart" : "heart-outline"}
+              size={22}
+              color={wishlisted ? "#FB2C36" : theme.text}
+            />
+          </Pressable>
         </View>
       </View>
     </SafeAreaView>
@@ -187,7 +291,7 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 export default ProductDetailScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1 },
 
   header: {
     position: "absolute",
@@ -218,7 +322,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 20,
     right: 30,
-    backgroundColor: "#FFFFFFEE",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
@@ -256,11 +359,9 @@ const styles = StyleSheet.create({
 
   reviews: {
     textDecorationLine: "underline",
-    color: "#6A7282",
   },
 
   priceBox: {
-    backgroundColor: "#F9FAFB",
     padding: 16,
     borderRadius: 14,
     marginBottom: 20,
@@ -273,7 +374,6 @@ const styles = StyleSheet.create({
 
   taxText: {
     fontSize: 12,
-    color: "#6A7282",
     marginTop: 8,
   },
 
@@ -294,11 +394,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
     justifyContent: "center",
     alignItems: "center",
-  },
-
-  colorOuterSelected: {
     borderWidth: 1,
-    borderColor: "#111827",
   },
 
   colorInner: {
@@ -306,7 +402,6 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
   },
 
   sizeHeader: {
@@ -316,7 +411,6 @@ const styles = StyleSheet.create({
 
   sizeGuide: {
     textDecorationLine: "underline",
-    color: "#6A7282",
   },
 
   sizeRow: {
@@ -329,18 +423,13 @@ const styles = StyleSheet.create({
     height: 45,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 10,
   },
 
-  sizeBoxSelected: {
-    backgroundColor: "#111827",
-  },
-
-  sizeTextSelected: {
-    color: "#FFFFFF",
+  sizeText: {
+    fontWeight: "600",
   },
 
   quantityBox: {
@@ -348,7 +437,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
     borderRadius: 14,
     paddingHorizontal: 20,
     height: 50,
@@ -366,7 +454,6 @@ const styles = StyleSheet.create({
   },
 
   addToCart: {
-    backgroundColor: "#111827",
     height: 50,
     borderRadius: 14,
     justifyContent: "center",
@@ -375,7 +462,6 @@ const styles = StyleSheet.create({
   },
 
   addToCartText: {
-    color: "#FFFFFF",
     fontWeight: "600",
   },
 
@@ -386,7 +472,6 @@ const styles = StyleSheet.create({
   },
 
   description: {
-    color: "#4A5565",
     lineHeight: 22,
   },
 });

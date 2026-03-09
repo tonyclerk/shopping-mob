@@ -15,6 +15,12 @@ import { CheckYourMailScreen } from '../screens/CheckYourMailScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import WomenCollectionScreen from '../screens/WomenCollectionScreen';
 import MenCollectionScreen from '../screens/MenCollectionScreen';
+import AccessoriesCollectionScreen from '../screens/AccessoriesCollectionScreen';
+import ShoesCollectionScreen from '../screens/ShoesCollectionScreen';
+import WatchesCollectionScreen from '../screens/WatchesCollectionScreen';
+import EyewearCollectionScreen from '../screens/EyewearCollectionScreen';
+import BagsCollectionScreen from '../screens/BagsCollectionScreen';
+import BeautyCollectionScreen from '../screens/BeautyCollectionScreen';
 import { WishlistScreen } from '../screens/WishlistScreen';
 import { MyOrdersScreen } from '../screens/MyOrdersScreen';
 import { OrderDetailScreen } from '../screens/OrderDetailScreen';
@@ -51,6 +57,12 @@ export type RootStackParamList = {
   Search: undefined;
   WomenCollection: undefined;
   MenCollection: undefined;
+  AccessoriesCollection: undefined;
+  ShoesCollection: undefined;
+  WatchesCollection: undefined;
+  EyewearCollection: undefined;
+  BagsCollection: undefined;
+  BeautyCollection: undefined;
   ProductDetail: { name: string; image: any; rating: number; reviews: number; price: number; colors?: string[] };
   Wishlist: undefined;
   Cart: undefined;
@@ -113,6 +125,12 @@ export function AppNavigator() {
       )}
       <Stack.Screen name="WomenCollection" component={WomenCollectionScreen} />
       <Stack.Screen name="MenCollection" component={MenCollectionScreen} />
+      <Stack.Screen name="AccessoriesCollection" component={AccessoriesCollectionScreen} />
+      <Stack.Screen name="ShoesCollection" component={ShoesCollectionScreen} />
+      <Stack.Screen name="WatchesCollection" component={WatchesCollectionScreen} />
+      <Stack.Screen name="EyewearCollection" component={EyewearCollectionScreen} />
+      <Stack.Screen name="BagsCollection" component={BagsCollectionScreen} />
+      <Stack.Screen name="BeautyCollection" component={BeautyCollectionScreen} />
       <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product' }} />
       <Stack.Screen name="Wishlist" component={WishlistScreen} />
       <Stack.Screen name="Cart" component={CartScreen} />

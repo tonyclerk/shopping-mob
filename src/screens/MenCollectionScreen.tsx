@@ -1,53 +1,147 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  SafeAreaView,
-  Pressable,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { db } from "../services/firebase"; // 👈 adjust path
 
 import { FilterPill } from "../components/FilterPill";
 import { ProductCard } from "../components/ProductCard";
 import { SubcategoryButton } from "../components/SubcategoryButton";
-import { categories, products } from "../data/womenData";
+import { useTheme } from "../context/ThemeContext";
+import { categories } from "../data/menData"; // only categories, not products
 
 const MenCollectionScreen = ({ navigation }: any) => {
+  const { isDark } = useTheme();
+  const theme = {
+    bg: isDark ? "#121212" : "#F8FAFC",
+    text: isDark ? "#F9FAFB" : "#111827",
+    textSecondary: isDark ? "#9CA3AF" : "#6A7282",
+    surface: isDark ? "#1E1E1E" : "#fff",
+    border: isDark ? "#374151" : "#E5E7EB",
+  };
+
   const [showSort, setShowSort] = useState(false);
   const [showFilter, setShowFilter] = useState(false);
   const [sortOption, setSortOption] = useState<string | null>(null);
-
-  console.log("MenCollectionScreen imports:", {
-    FilterPill,
-    ProductCard,
-    SubcategoryButton,
-    categories,
-    products,
-    Ionicons,
-  });
-
   const [selectedSubcategory, setSelectedSubcategory] = useState("All");
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // ── Fetch only men's products from Firestore ───────────────────────────
+  // Add this helper above the component (mirrors isWomenValue)
+  const isMenValue = (value: unknown): boolean => {
+    if (typeof value !== "string") return false;
+    const normalized = value.trim().toLowerCase();
+    return (
+      normalized === "men" ||
+      normalized === "man" ||
+      normalized === "male" ||
+      normalized === "gents" ||
+      normalized === "mens"
+    );
+  };
+
+  const isClothingCategory = (value: unknown): boolean => {
+    return typeof value === "string" && value.trim().toLowerCase() === "clothing";
+  };
+  // Replace the useEffect
+  useEffect(() => {
+    const productsQuery = query(
+      collection(db, "products"),
+      orderBy("createdAt", "desc"),
+    );
+
+    const unsub = onSnapshot(
+      productsQuery,
+      (snapshot) => {
+        const menProducts = snapshot.docs
+          .map((doc) => {
+            const d = doc.data();
+            return {
+              id: doc.id,
+              sellerId:
+                d.sellerId == null ? "" : String(d.sellerId),
+              title: d.title ?? d.name ?? "",
+              rating: Number(d.rating) || 0,
+              reviews: Number(d.reviews) || 0,
+              price: Number(d.price) || 0,
+              originalPrice:
+                d.originalPrice != null ? Number(d.originalPrice) : undefined,
+              image: d.image ? { uri: d.image } : "",
+              colors: Array.isArray(d.colors)
+                ? d.colors.filter((v: unknown) => typeof v === "string")
+                : [],
+              hasSale: Boolean(d.hasSale),
+              description:
+                d.description == null ? "" : String(d.description),
+              category: d.category ?? "",
+              subcategory: d.subcategory ?? d.category ?? "",
+              gender:
+                d.gender ?? d.department ?? d.targetAudience ?? d.sex ?? "",
+            };
+          })
+          .filter(
+            (item) =>
+              isClothingCategory(item.category) && isMenValue(item.gender),
+          );
+
+        setProducts(menProducts);
+        setLoading(false);
+      },
+      () => {
+        setProducts([]);
+        setLoading(false);
+      },
+    );
+
+    return () => unsub();
+  }, []);
 
   const toggleFilter = (filter: string) => {
     setActiveFilters((prev) =>
       prev.includes(filter)
         ? prev.filter((f) => f !== filter)
-        : [...prev, filter]
+        : [...prev, filter],
     );
   };
 
+  // ── Sort ─────────────────────────────────────────────────────────────────
+  const sortedProducts = [...products].sort((a, b) => {
+    if (sortOption === "Price: Low to High") return a.price - b.price;
+    if (sortOption === "Price: High to Low") return b.price - a.price;
+    if (sortOption === "Highest Rated") return b.rating - a.rating;
+    return 0;
+  });
+
+  // ── Subcategory + active filters ─────────────────────────────────────────
+  const visibleProducts = sortedProducts.filter((p) => {
+    if (
+      selectedSubcategory !== "All" &&
+      (p.subcategory ?? "").toLowerCase() !== selectedSubcategory.toLowerCase()
+    )
+      return false;
+    if (activeFilters.includes("Highly Rated") && p.rating < 4.5) return false;
+    return true;
+  });
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
       <ScrollView>
         <Pressable style={styles.backRow} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={16} color="#6A7282" />
-          <Text style={styles.backText}>Back to Home</Text>
+          <Ionicons name="arrow-back" size={16} color={theme.textSecondary} />
+          <Text style={[styles.backText, { color: theme.textSecondary }]}>Back to Home</Text>
         </Pressable>
 
-        <Text style={styles.title}>Men Collection</Text>
+        <Text style={[styles.title, { color: theme.text }]}>Men Collection</Text>
 
         <View style={styles.filterRow}>
           <FilterPill
@@ -75,32 +169,45 @@ const MenCollectionScreen = ({ navigation }: any) => {
           </View>
         </ScrollView>
 
-        <View style={styles.grid}>
-          {products.map((p, i) => (
-            <ProductCard key={i} product={p} />
-          ))}
-        </View>
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color="#D4AF37"
+            style={{ marginTop: 60 }}
+          />
+        ) : visibleProducts.length === 0 ? (
+          <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+            No men&apos;s products available yet.
+          </Text>
+        ) : (
+          <View style={styles.grid}>
+            {visibleProducts.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </View>
+        )}
       </ScrollView>
-      <View style={styles.bottomBar}>
-        <Pressable style={styles.bottomButton} onPress={() => setShowSort(true)}>
-          <Text style={styles.bottomText}>SORT</Text>
+
+      <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Pressable
+          style={styles.bottomButton}
+          onPress={() => setShowSort(true)}
+        >
+          <Text style={[styles.bottomText, { color: theme.text }]}>SORT</Text>
         </Pressable>
-
-        <View style={styles.divider} />
-
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
         <Pressable
           style={styles.bottomButton}
           onPress={() => setShowFilter(true)}
         >
-          <Text style={styles.bottomText}>FILTER</Text>
+          <Text style={[styles.bottomText, { color: theme.text }]}>FILTER</Text>
         </Pressable>
       </View>
 
       {showSort && (
         <View style={styles.modalOverlay}>
-          <View style={styles.modal}>
-            <Text style={styles.modalTitle}>Sort By</Text>
-
+          <View style={[styles.modal, { backgroundColor: theme.surface }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Sort By</Text>
             {["Price: Low to High", "Price: High to Low", "Highest Rated"].map(
               (option) => (
                 <Pressable
@@ -111,11 +218,10 @@ const MenCollectionScreen = ({ navigation }: any) => {
                     setShowSort(false);
                   }}
                 >
-                  <Text>{option}</Text>
+                  <Text style={{ color: theme.text }}>{option}</Text>
                 </Pressable>
-              )
+              ),
             )}
-
             <Pressable onPress={() => setShowSort(false)}>
               <Text style={styles.closeText}>Close</Text>
             </Pressable>
@@ -125,19 +231,17 @@ const MenCollectionScreen = ({ navigation }: any) => {
 
       {showFilter && (
         <View style={styles.modalOverlay}>
-          <View style={styles.modal}>
-            <Text style={styles.modalTitle}>Filter</Text>
-
+          <View style={[styles.modal, { backgroundColor: theme.surface }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Filter</Text>
             {["Fast Delivery", "Highly Rated"].map((filter) => (
               <Pressable
                 key={filter}
                 style={styles.modalOption}
                 onPress={() => toggleFilter(filter)}
               >
-                <Text>{filter}</Text>
+                <Text style={{ color: theme.text }}>{filter}</Text>
               </Pressable>
             ))}
-
             <Pressable onPress={() => setShowFilter(false)}>
               <Text style={styles.closeText}>Close</Text>
             </Pressable>
@@ -151,12 +255,18 @@ const MenCollectionScreen = ({ navigation }: any) => {
 export default MenCollectionScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1 },
   backRow: { flexDirection: "row", margin: 20, alignItems: "center" },
-  backText: { marginLeft: 6, color: "#6A7282" },
+  backText: { marginLeft: 6 },
   title: { fontSize: 28, fontWeight: "700", marginHorizontal: 20 },
   filterRow: { flexDirection: "row", margin: 20 },
   subRow: { flexDirection: "row", paddingHorizontal: 20 },
+  emptyText: {
+    textAlign: "center",
+    marginTop: 60,
+    color: "#9CA3AF",
+    fontSize: 16,
+  },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -164,7 +274,6 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 100,
   },
-
   bottomBar: {
     position: "absolute",
     bottom: 0,
@@ -176,22 +285,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: "#E5E7EB",
   },
-
-  bottomButton: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  bottomText: {
-    fontWeight: "600",
-  },
-
-  divider: {
-    width: 1,
-    backgroundColor: "#E5E7EB",
-  },
-
+  bottomButton: { flex: 1, justifyContent: "center", alignItems: "center" },
+  bottomText: { fontWeight: "600" },
+  divider: { width: 1, backgroundColor: "#E5E7EB" },
   modalOverlay: {
     position: "absolute",
     top: 0,
@@ -201,27 +297,13 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.4)",
     justifyContent: "flex-end",
   },
-
   modal: {
     backgroundColor: "#fff",
     padding: 20,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
-
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 15,
-  },
-
-  modalOption: {
-    paddingVertical: 12,
-  },
-
-  closeText: {
-    marginTop: 15,
-    textAlign: "center",
-    color: "red",
-  },
+  modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 15 },
+  modalOption: { paddingVertical: 12 },
+  closeText: { marginTop: 15, textAlign: "center", color: "red" },
 });
