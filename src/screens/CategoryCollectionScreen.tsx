@@ -2,14 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FilterPill } from "../components/FilterPill";
 import { ProductCard } from "../components/ProductCard";
@@ -89,8 +89,7 @@ export default function CategoryCollectionScreen({
             const d = doc.data();
             return {
               id: doc.id,
-              sellerId:
-                d.sellerId == null ? "" : String(d.sellerId),
+              sellerId: d.sellerId == null ? "" : String(d.sellerId),
               title: d.title ?? d.name ?? "",
               rating: Number(d.rating) || 0,
               reviews: Number(d.reviews) || 0,
@@ -102,8 +101,7 @@ export default function CategoryCollectionScreen({
                 ? d.colors.filter((value: unknown) => typeof value === "string")
                 : [],
               hasSale: Boolean(d.hasSale),
-              description:
-                d.description == null ? "" : String(d.description),
+              description: d.description == null ? "" : String(d.description),
               category: d.category ?? "",
               subcategory: d.subcategory ?? d.category ?? "",
             } as CategoryProduct;
@@ -197,7 +195,11 @@ export default function CategoryCollectionScreen({
         </ScrollView>
 
         {loading ? (
-          <ActivityIndicator size="large" color="#D4AF37" style={{ marginTop: 60 }} />
+          <ActivityIndicator
+            size="large"
+            color="#D4AF37"
+            style={{ marginTop: 60 }}
+          />
         ) : visibleProducts.length === 0 ? (
           <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
             {emptyMessage}
@@ -217,11 +219,17 @@ export default function CategoryCollectionScreen({
           { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
-        <Pressable style={styles.bottomButton} onPress={() => setShowSort(true)}>
+        <Pressable
+          style={styles.bottomButton}
+          onPress={() => setShowSort(true)}
+        >
           <Text style={[styles.bottomText, { color: theme.text }]}>SORT</Text>
         </Pressable>
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        <Pressable style={styles.bottomButton} onPress={() => setShowFilter(true)}>
+        <Pressable
+          style={styles.bottomButton}
+          onPress={() => setShowFilter(true)}
+        >
           <Text style={[styles.bottomText, { color: theme.text }]}>FILTER</Text>
         </Pressable>
       </View>
@@ -229,7 +237,9 @@ export default function CategoryCollectionScreen({
       {showSort && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Sort By</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              Sort By
+            </Text>
             {["Price: Low to High", "Price: High to Low", "Highest Rated"].map(
               (option) => (
                 <Pressable
@@ -254,7 +264,9 @@ export default function CategoryCollectionScreen({
       {showFilter && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Filter</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              Filter
+            </Text>
             {["Fast Delivery", "Highly Rated"].map((filter) => (
               <Pressable
                 key={filter}

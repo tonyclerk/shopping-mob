@@ -366,8 +366,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         setProducts(
           (data as any[]).map((item) => ({
             id: String(item.id ?? ""),
-            sellerId:
-              item.sellerId == null ? undefined : String(item.sellerId),
+            sellerId: item.sellerId == null ? undefined : String(item.sellerId),
             brand: String(item.brand ?? ""),
             title: String(item.title ?? ""),
             description:
@@ -449,7 +448,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                   { backgroundColor: t.iconBg, borderColor: t.iconBorder },
                 ]}
                 onPress={() =>
-                  navigation && navigation.navigate("Notifications")
+                  navigation && navigation.navigate("NotificationsList")
                 }
               >
                 <Ionicons

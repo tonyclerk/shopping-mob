@@ -1,18 +1,20 @@
-import React, { useState } from 'react';
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import React, { useState } from "react";
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  useColorScheme,
-  useWindowDimensions,
-  StatusBar,
-  ToastAndroid,
-  Platform,
   Alert,
-} from 'react-native';
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  ToastAndroid,
+  TouchableOpacity,
+  useWindowDimensions,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
+import type { RootStackParamList } from "../navigation/AppNavigator";
 
 // Replace with your actual navigation type (e.g. NativeStackNavigationProp)
 // import { useNavigation } from '@react-navigation/native';
@@ -29,36 +31,40 @@ interface Address {
 
 const INITIAL_ADDRESSES: Address[] = [
   {
-    id: '1',
-    title: 'Home',
-    name: 'Jane Doe',
-    street: '123 Luxury Lane, Apt 4B',
-    city: 'Beverly Hills, CA 90210',
-    phone: '+1 (555) 123-4567',
+    id: "1",
+    title: "Home",
+    name: "Jane Doe",
+    street: "123 Luxury Lane, Apt 4B",
+    city: "Beverly Hills, CA 90210",
+    phone: "+1 (555) 123-4567",
     isDefault: true,
   },
   {
-    id: '2',
-    title: 'Office',
-    name: 'Jane Doe (Work)',
-    street: '456 Corporate Blvd, Suite 200',
-    city: 'Los Angeles, CA 90071',
-    phone: '+1 (555) 987-6543',
+    id: "2",
+    title: "Office",
+    name: "Jane Doe (Work)",
+    street: "456 Corporate Blvd, Suite 200",
+    city: "Los Angeles, CA 90071",
+    phone: "+1 (555) 987-6543",
     isDefault: false,
   },
 ];
 
 const showToast = (message: string, color?: string) => {
-  if (Platform.OS === 'android') {
+  if (Platform.OS === "android") {
     ToastAndroid.show(message, ToastAndroid.SHORT);
   } else {
-    Alert.alert('', message);
+    Alert.alert("", message);
   }
 };
 
-export default function AddressesScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+type AddressesScreenProps = NativeStackScreenProps<
+  RootStackParamList,
+  "Addresses"
+>;
+
+export default function AddressesScreen({ navigation }: AddressesScreenProps) {
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // Scale helpers based on base dimensions (440 x 956)
@@ -69,29 +75,27 @@ export default function AddressesScreen() {
 
   const handleDelete = (id: string) => {
     setAddresses((prev) => prev.filter((addr) => addr.id !== id));
-    showToast('Address deleted');
+    showToast("Address deleted");
   };
 
   const handleEdit = (address: Address) => {
-    // Navigate to EditAddressScreen
-    // navigation.navigate('EditAddress', { address });
-    showToast(`Edit: ${address.title}`);
+    navigation.navigate("EditAddress", { address });
   };
 
   const handleAddNew = () => {
-    showToast('Add new address');
+    navigation.navigate("EditAddress");
   };
 
   return (
     <SafeAreaView
       style={[
         styles.safeArea,
-        { backgroundColor: isDark ? '#121212' : '#F8FAFC' },
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
       ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* Header */}
@@ -101,24 +105,22 @@ export default function AddressesScreen() {
           {
             height: sh(65.08),
             backgroundColor: isDark
-              ? 'rgba(30,30,30,0.8)'
-              : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
             paddingHorizontal: sw(15.99),
           },
         ]}
       >
         <TouchableOpacity
-          onPress={() => {
-            // navigation.goBack();
-          }}
+          onPress={() => navigation.goBack()}
           style={[
             styles.backButton,
             {
               width: sw(35.98),
               height: sw(35.98),
               borderRadius: sw(35.98) / 2,
-              backgroundColor: isDark ? '#2A2A2A' : 'transparent',
+              backgroundColor: isDark ? "#2A2A2A" : "transparent",
             },
           ]}
         >
@@ -127,7 +129,7 @@ export default function AddressesScreen() {
               styles.backArrow,
               {
                 fontSize: sw(18),
-                color: isDark ? '#FFFFFF' : '#111827',
+                color: isDark ? "#FFFFFF" : "#111827",
               },
             ]}
           >
@@ -142,7 +144,7 @@ export default function AddressesScreen() {
             styles.headerTitle,
             {
               fontSize: sw(20),
-              color: isDark ? '#FFFFFF' : '#111827',
+              color: isDark ? "#FFFFFF" : "#111827",
             },
           ]}
         >
@@ -184,15 +186,15 @@ export default function AddressesScreen() {
             {
               height: sh(58.18),
               borderRadius: sw(16),
-              backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-              borderColor: isDark ? '#2A2A2A' : '#E5E7EB',
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
             },
           ]}
         >
           <Text
             style={[
               styles.addNewIcon,
-              { fontSize: sw(20), color: isDark ? '#D1D5DB' : '#99A1AF' },
+              { fontSize: sw(20), color: isDark ? "#D1D5DB" : "#99A1AF" },
             ]}
           >
             +
@@ -201,7 +203,7 @@ export default function AddressesScreen() {
           <Text
             style={[
               styles.addNewText,
-              { fontSize: sw(16), color: isDark ? '#D1D5DB' : '#99A1AF' },
+              { fontSize: sw(16), color: isDark ? "#D1D5DB" : "#99A1AF" },
             ]}
           >
             Add New Address
@@ -221,7 +223,14 @@ interface AddressCardProps {
   onDelete: () => void;
 }
 
-function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardProps) {
+function AddressCard({
+  address,
+  isDark,
+  sw,
+  sh,
+  onEdit,
+  onDelete,
+}: AddressCardProps) {
   const { isDefault } = address;
 
   return (
@@ -231,13 +240,9 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
         {
           minHeight: sh(221.12),
           borderRadius: sw(16),
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderColor: isDefault
-            ? '#D4AF37'
-            : isDark
-            ? '#2A2A2A'
-            : '#F3F4F6',
-          shadowColor: isDefault ? '#D4AF37' : '#000000',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+          borderColor: isDefault ? "#D4AF37" : isDark ? "#2A2A2A" : "#F3F4F6",
+          shadowColor: isDefault ? "#D4AF37" : "#000000",
           shadowOpacity: isDefault ? 0.2 : 0.1,
           shadowRadius: isDefault ? 1 : 3,
           shadowOffset: { width: 0, height: 1 },
@@ -246,12 +251,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
       ]}
     >
       {/* Content Row */}
-      <View
-        style={[
-          styles.cardContent,
-          { left: sw(21.1), top: sh(21.1) },
-        ]}
-      >
+      <View style={[styles.cardContent, { left: sw(21.1), top: sh(21.1) }]}>
         {/* Location Icon Circle */}
         <View
           style={[
@@ -260,14 +260,14 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
               width: sw(39.99),
               height: sw(39.99),
               borderRadius: sw(39.99) / 2,
-              backgroundColor: isDark ? '#2A2A2A' : '#F9FAFB',
+              backgroundColor: isDark ? "#2A2A2A" : "#F9FAFB",
             },
           ]}
         >
           <Text
             style={{
               fontSize: sw(20),
-              color: isDark ? '#D1D5DB' : '#6A7282',
+              color: isDark ? "#D1D5DB" : "#6A7282",
             }}
           >
             📍
@@ -283,7 +283,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
               styles.addressTitle,
               {
                 fontSize: sw(18),
-                color: isDark ? '#FFFFFF' : '#111827',
+                color: isDark ? "#FFFFFF" : "#111827",
               },
             ]}
           >
@@ -297,7 +297,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
               styles.addressText,
               {
                 fontSize: sw(14),
-                color: isDark ? '#D1D5DB' : '#4A5565',
+                color: isDark ? "#D1D5DB" : "#4A5565",
               },
             ]}
           >
@@ -311,7 +311,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
               styles.addressText,
               {
                 fontSize: sw(14),
-                color: isDark ? '#D1D5DB' : '#4A5565',
+                color: isDark ? "#D1D5DB" : "#4A5565",
               },
             ]}
           >
@@ -325,7 +325,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
               styles.addressText,
               {
                 fontSize: sw(14),
-                color: isDark ? '#D1D5DB' : '#4A5565',
+                color: isDark ? "#D1D5DB" : "#4A5565",
               },
             ]}
           >
@@ -339,7 +339,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
               styles.addressText,
               {
                 fontSize: sw(14),
-                color: isDark ? '#D1D5DB' : '#99A1AF',
+                color: isDark ? "#D1D5DB" : "#99A1AF",
               },
             ]}
           >
@@ -358,12 +358,17 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
                 {
                   width: sw(65.08),
                   height: sh(31.99),
-                  backgroundColor: isDark ? '#2A2A2A' : '#FFFFFF',
-                  borderColor: isDark ? '#404040' : 'rgba(0,0,0,0.1)',
+                  backgroundColor: isDark ? "#2A2A2A" : "#FFFFFF",
+                  borderColor: isDark ? "#404040" : "rgba(0,0,0,0.1)",
                 },
               ]}
             >
-              <Text style={{ fontSize: sw(13), color: isDark ? '#FFFFFF' : '#0A0A0A' }}>
+              <Text
+                style={{
+                  fontSize: sw(13),
+                  color: isDark ? "#FFFFFF" : "#0A0A0A",
+                }}
+              >
                 ✏️
               </Text>
               <View style={{ width: sw(4) }} />
@@ -372,7 +377,7 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
                   styles.buttonText,
                   {
                     fontSize: sw(12),
-                    color: isDark ? '#FFFFFF' : '#0A0A0A',
+                    color: isDark ? "#FFFFFF" : "#0A0A0A",
                   },
                 ]}
               >
@@ -394,12 +399,12 @@ function AddressCard({ address, isDark, sw, sh, onEdit, onDelete }: AddressCardP
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: sw(13), color: '#FB2C36' }}>🗑️</Text>
+                  <Text style={{ fontSize: sw(13), color: "#FB2C36" }}>🗑️</Text>
                   <View style={{ width: sw(4) }} />
                   <Text
                     style={[
                       styles.buttonText,
-                      { fontSize: sw(12), color: '#FB2C36' },
+                      { fontSize: sw(12), color: "#FB2C36" },
                     ]}
                   >
                     Delete
@@ -436,30 +441,30 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderBottomWidth: 1.1,
   },
   backButton: {
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   backArrow: {
-    fontWeight: '600',
+    fontWeight: "600",
   },
   headerTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 28,
   },
   card: {
     borderWidth: 1.1,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   cardContent: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "flex-start",
     // Ensures the card stretches to fit content
     right: 0,
     bottom: 0,
@@ -467,69 +472,69 @@ const styles = StyleSheet.create({
     paddingRight: 16,
   },
   iconCircle: {
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   addressDetails: {
     flexShrink: 1,
   },
   addressTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 27,
   },
   addressText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 20,
   },
   buttonsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1.1,
     borderRadius: 1000,
   },
   deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 1000,
   },
   buttonText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
   },
   defaultBadge: {
-    position: 'absolute',
+    position: "absolute",
     right: 0,
     top: 1.1,
-    backgroundColor: '#D4AF37',
+    backgroundColor: "#D4AF37",
     borderBottomLeftRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   defaultBadgeText: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: "Inter",
+    fontWeight: "700",
+    color: "#FFFFFF",
     letterSpacing: 0.5,
   },
   addNewButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1.1,
   },
   addNewIcon: {
-    fontWeight: '400',
+    fontWeight: "400",
   },
   addNewText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
   },
 });

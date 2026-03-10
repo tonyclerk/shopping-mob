@@ -1,22 +1,25 @@
+import { useFocusEffect } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import {
   Alert,
+  Image,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   ToastAndroid,
   TouchableOpacity,
-  View,
-  Image,
-  useColorScheme,
   useWindowDimensions,
+  View
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 import { addToCart } from "../services/cartService";
-import { getWishlistItems, removeWishlistItem } from "../services/wishlistService";
+import {
+  getWishlistItems,
+  removeWishlistItem,
+} from "../services/wishlistService";
 
 interface WishlistItem {
   id: string;
@@ -36,8 +39,7 @@ const showToast = (message: string) => {
 };
 
 export function WishlistScreen({ navigation }: any) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
@@ -99,7 +101,10 @@ export function WishlistScreen({ navigation }: any) {
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? "#121212" : "#F8FAFC" }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}
@@ -112,7 +117,9 @@ export function WishlistScreen({ navigation }: any) {
           {
             height: sh(65),
             paddingHorizontal: sw(15.99),
-            backgroundColor: isDark ? "rgba(30,30,30,0.8)" : "rgba(255,255,255,0.8)",
+            backgroundColor: isDark
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
             borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
           },
         ]}
@@ -130,19 +137,30 @@ export function WishlistScreen({ navigation }: any) {
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={{ fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }}>{"<-"}</Text>
+          <Text
+            style={{ fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }}
+          >
+            {"<-"}
+          </Text>
         </TouchableOpacity>
 
         <View style={{ width: sw(15.99) }} />
 
-        <Text style={[styles.headerTitle, { fontSize: sw(20), color: isDark ? "#FFFFFF" : "#111827" }]}>
+        <Text
+          style={[
+            styles.headerTitle,
+            { fontSize: sw(20), color: isDark ? "#FFFFFF" : "#111827" },
+          ]}
+        >
           Wishlist
         </Text>
       </View>
 
       {items.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <Text style={{ color: isDark ? "#D1D5DB" : "#6A7282", fontSize: sw(16) }}>
+          <Text
+            style={{ color: isDark ? "#D1D5DB" : "#6A7282", fontSize: sw(16) }}
+          >
             Your wishlist is empty.
           </Text>
         </View>
@@ -182,7 +200,14 @@ interface WishlistCardProps {
   isDark: boolean;
 }
 
-function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistCardProps) {
+function WishlistCard({
+  item,
+  onRemove,
+  onAddToCart,
+  sw,
+  sh,
+  isDark,
+}: WishlistCardProps) {
   return (
     <View
       style={[
@@ -207,9 +232,17 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
         ]}
       >
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.itemImage} resizeMode="cover" />
+          <Image
+            source={{ uri: item.image }}
+            style={styles.itemImage}
+            resizeMode="cover"
+          />
         ) : (
-          <Text style={{ fontSize: sw(28), color: isDark ? "#D1D5DB" : "#6A7282" }}>No image</Text>
+          <Text
+            style={{ fontSize: sw(28), color: isDark ? "#D1D5DB" : "#6A7282" }}
+          >
+            No image
+          </Text>
         )}
 
         <TouchableOpacity
@@ -222,31 +255,50 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
               borderRadius: sw(27.96) / 2,
               right: sw(7.99),
               top: sh(7.99),
-              backgroundColor: isDark ? "rgba(30,30,30,0.8)" : "rgba(255,255,255,0.8)",
+              backgroundColor: isDark
+                ? "rgba(30,30,30,0.8)"
+                : "rgba(255,255,255,0.8)",
             },
           ]}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         >
-          <Text style={{ fontSize: sw(13), color: isDark ? "#D1D5DB" : "#99A1AF" }}>X</Text>
+          <Text
+            style={{ fontSize: sw(13), color: isDark ? "#D1D5DB" : "#99A1AF" }}
+          >
+            X
+          </Text>
         </TouchableOpacity>
       </View>
 
       <View style={[styles.detailsContainer, { padding: sw(15.99) }]}>
         <Text
-          style={[styles.itemTitle, { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" }]}
+          style={[
+            styles.itemTitle,
+            { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
+          ]}
           numberOfLines={1}
         >
           {item.title}
         </Text>
 
-        <Text style={[styles.itemCategory, { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#6A7282" }]}>
+        <Text
+          style={[
+            styles.itemCategory,
+            { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#6A7282" },
+          ]}
+        >
           {item.category || "General"}
         </Text>
 
         <View style={{ height: sh(8) }} />
 
         <View style={styles.priceRow}>
-          <Text style={[styles.itemPrice, { fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }]}>
+          <Text
+            style={[
+              styles.itemPrice,
+              { fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" },
+            ]}
+          >
             ${item.price}
           </Text>
 
@@ -263,7 +315,12 @@ function WishlistCard({ item, onRemove, onAddToCart, sw, sh, isDark }: WishlistC
             ]}
             activeOpacity={0.85}
           >
-            <Text style={[styles.addButtonText, { fontSize: sw(12), color: isDark ? "#111827" : "#FFFFFF" }]}>
+            <Text
+              style={[
+                styles.addButtonText,
+                { fontSize: sw(12), color: isDark ? "#111827" : "#FFFFFF" },
+              ]}
+            >
               Add
             </Text>
           </TouchableOpacity>

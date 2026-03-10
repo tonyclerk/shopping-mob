@@ -12,7 +12,9 @@
       "android": {
         "buildType": "apk"
       },
-      "developmentClient": true,
+      "env": {
+        "API_KEY": "AIzaSyDM9k0l2ctlWmKHSdMjLr9kBNdQbtYjTPk"
+      },
       "distribution": "internal"
     },
     "production": {

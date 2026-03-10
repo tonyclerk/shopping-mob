@@ -1,15 +1,17 @@
-import React from 'react';
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import React from "react";
 import {
-  View,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-} from 'react-native';
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
+import type { RootStackParamList } from "../navigation/AppNavigator";
 
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
@@ -18,37 +20,44 @@ import {
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const FAQS = [
-  'How do I track my order?',
-  'What is your return policy?',
-  'Do you ship internationally?',
-  'How can I change my password?',
+  "How do I track my order?",
+  "What is your return policy?",
+  "Do you ship internationally?",
+  "How can I change my password?",
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-export function HelpSupportScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+type HelpSupportScreenProps = NativeStackScreenProps<
+  RootStackParamList,
+  "HelpSupport"
+>;
+
+export function HelpSupportScreen({ navigation }: HelpSupportScreenProps) {
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
   const handleLiveChat = () => {
-    // navigation.navigate('LiveChat');
+    navigation.navigate("LiveChat");
   };
 
   const handleEmailUs = () => {
-    // navigation.navigate('EmailUs');
+    navigation.navigate("EmailUs");
   };
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* ── Header ── */}
@@ -58,25 +67,29 @@ export function HelpSupportScreen() {
           {
             height: sh(65.08),
             paddingHorizontal: sw(15.99),
-            backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+            backgroundColor: isDark
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
           },
         ]}
       >
         <TouchableOpacity
-          onPress={() => { /* navigation.goBack() */ }}
+          onPress={() => navigation.goBack()}
           style={[
             styles.backButton,
             {
               width: sw(35.98),
               height: sw(35.98),
               borderRadius: sw(35.98) / 2,
-              backgroundColor: isDark ? '#2A2A2A' : 'transparent',
+              backgroundColor: isDark ? "#2A2A2A" : "transparent",
             },
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={{ fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' }}>
+          <Text
+            style={{ fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }}
+          >
             ←
           </Text>
         </TouchableOpacity>
@@ -86,7 +99,7 @@ export function HelpSupportScreen() {
         <Text
           style={[
             styles.headerTitle,
-            { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+            { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
           ]}
         >
           Help & Support
@@ -107,8 +120,8 @@ export function HelpSupportScreen() {
           {/* Live Chat */}
           <ContactButton
             emoji="💬"
-            iconBg={isDark ? '#1E3A5F' : '#EFF6FF'}
-            iconColor={isDark ? '#60A5FA' : '#155DFC'}
+            iconBg={isDark ? "#1E3A5F" : "#EFF6FF"}
+            iconColor={isDark ? "#60A5FA" : "#155DFC"}
             title="Live Chat"
             subtitle="Available 24/7"
             onPress={handleLiveChat}
@@ -122,8 +135,8 @@ export function HelpSupportScreen() {
           {/* Email Us */}
           <ContactButton
             emoji="✉️"
-            iconBg={isDark ? '#0A3A1F' : '#F0FDF4'}
-            iconColor={isDark ? '#22C55E' : '#00A63E'}
+            iconBg={isDark ? "#0A3A1F" : "#F0FDF4"}
+            iconColor={isDark ? "#22C55E" : "#00A63E"}
             title="Email Us"
             subtitle="Response in 24h"
             onPress={handleEmailUs}
@@ -142,12 +155,12 @@ export function HelpSupportScreen() {
             {
               padding: sw(25.09),
               borderRadius: sw(16),
-              backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-              borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
               ...(isDark
                 ? {}
                 : {
-                    shadowColor: '#000',
+                    shadowColor: "#000",
                     shadowOpacity: 0.1,
                     shadowRadius: 3,
                     shadowOffset: { width: 0, height: 1 },
@@ -161,13 +174,15 @@ export function HelpSupportScreen() {
             <Text
               style={[
                 styles.faqTitle,
-                { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+                { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
               ]}
             >
               Frequently Asked Questions
             </Text>
             <TouchableOpacity onPress={() => {}}>
-              <Text style={[styles.viewAll, { fontSize: sw(14) }]}>View All</Text>
+              <Text style={[styles.viewAll, { fontSize: sw(14) }]}>
+                View All
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -183,7 +198,7 @@ export function HelpSupportScreen() {
                     height: sh(51.97),
                     paddingHorizontal: sw(15.99),
                     borderRadius: sw(14),
-                    backgroundColor: isDark ? '#2A2A2A' : '#F9FAFB',
+                    backgroundColor: isDark ? "#2A2A2A" : "#F9FAFB",
                   },
                 ]}
                 activeOpacity={0.7}
@@ -192,7 +207,7 @@ export function HelpSupportScreen() {
                 <Text
                   style={[
                     styles.faqQuestion,
-                    { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#364153' },
+                    { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#364153" },
                   ]}
                   numberOfLines={1}
                 >
@@ -201,7 +216,7 @@ export function HelpSupportScreen() {
                 <Text
                   style={{
                     fontSize: sw(16),
-                    color: isDark ? '#D1D5DB' : '#99A1AF',
+                    color: isDark ? "#D1D5DB" : "#99A1AF",
                   }}
                 >
                   ›
@@ -221,7 +236,7 @@ export function HelpSupportScreen() {
           sw={sw}
           sh={sh}
           isDark={isDark}
-          onPress={() => {}}
+          onPress={() => navigation.navigate("PrivacyPolicy")}
         />
 
         <View style={{ height: sh(11.99) }} />
@@ -231,7 +246,7 @@ export function HelpSupportScreen() {
           sw={sw}
           sh={sh}
           isDark={isDark}
-          onPress={() => {}}
+          onPress={() => navigation.navigate("TermsOfService")}
         />
       </ScrollView>
     </SafeAreaView>
@@ -273,12 +288,12 @@ function ContactButton({
         {
           height: sh(153.16),
           borderRadius: sw(16),
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+          borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
           ...(isDark
             ? {}
             : {
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOpacity: 0.1,
                 shadowRadius: 3,
                 shadowOffset: { width: 0, height: 1 },
@@ -308,7 +323,7 @@ function ContactButton({
       <Text
         style={[
           styles.contactTitle,
-          { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+          { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
         ]}
       >
         {title}
@@ -317,7 +332,7 @@ function ContactButton({
       <Text
         style={[
           styles.contactSubtitle,
-          { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#6A7282' },
+          { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#6A7282" },
         ]}
       >
         {subtitle}
@@ -346,15 +361,13 @@ function LegalButton({ title, onPress, sw, sh, isDark }: LegalButtonProps) {
           height: sh(58.18),
           paddingLeft: sw(15.99),
           borderRadius: sw(16),
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+          borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
         },
       ]}
       activeOpacity={0.75}
     >
-      <Text
-        style={{ fontSize: sw(20), color: isDark ? '#D1D5DB' : '#99A1AF' }}
-      >
+      <Text style={{ fontSize: sw(20), color: isDark ? "#D1D5DB" : "#99A1AF" }}>
         📄
       </Text>
 
@@ -363,7 +376,7 @@ function LegalButton({ title, onPress, sw, sh, isDark }: LegalButtonProps) {
       <Text
         style={[
           styles.legalButtonText,
-          { fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' },
+          { fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" },
         ]}
       >
         {title}
@@ -380,41 +393,41 @@ const styles = StyleSheet.create({
   },
   // Header
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderBottomWidth: 1.1,
   },
   backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 28,
   },
   // Contact row
   contactRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   contactButton: {
     flex: 1,
     borderWidth: 1.1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   contactIconCircle: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   contactTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 27,
   },
   contactSubtitle: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 16,
   },
   // FAQ card
@@ -422,44 +435,44 @@ const styles = StyleSheet.create({
     borderWidth: 1.1,
   },
   faqHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   faqTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 27,
     flex: 1,
     marginRight: 8,
   },
   viewAll: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
-    color: '#D4AF37',
+    fontFamily: "Inter",
+    fontWeight: "700",
+    color: "#D4AF37",
     lineHeight: 20,
   },
   faqItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   faqQuestion: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 20,
     flex: 1,
     marginRight: 8,
   },
   // Legal buttons
   legalButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderWidth: 1.1,
   },
   legalButtonText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 24,
   },
 });

@@ -1,20 +1,22 @@
-import React, { useState, useRef } from 'react';
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import React, { useRef, useState } from "react";
 import {
-  View,
+  Alert,
+  Animated,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
-  useWindowDimensions,
-  StatusBar,
-  Platform,
-  Alert,
   ToastAndroid,
-  Animated,
-} from 'react-native';
+  TouchableOpacity,
+  useWindowDimensions,
+  View
+} from "react-native";
+import { useTheme } from "../context/ThemeContext";
+import type { RootStackParamList } from "../navigation/AppNavigator";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -28,41 +30,37 @@ export interface Address {
   isDefault?: boolean;
 }
 
-interface Props {
-  // When using React Navigation, replace this with the typed route prop:
-  // route: RouteProp<RootStackParamList, 'EditAddress'>;
-  // navigation: NativeStackNavigationProp<RootStackParamList, 'EditAddress'>;
-  address?: Address;
-}
+type Props = NativeStackScreenProps<RootStackParamList, "EditAddress">;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const ADDRESS_TYPES = ['Home', 'Office', 'Other'] as const;
+const ADDRESS_TYPES = ["Home", "Office", "Other"] as const;
 type AddressType = (typeof ADDRESS_TYPES)[number];
 
 const showToast = (message: string) => {
-  if (Platform.OS === 'android') {
+  if (Platform.OS === "android") {
     ToastAndroid.show(message, ToastAndroid.SHORT);
   } else {
-    Alert.alert('', message);
+    Alert.alert("", message);
   }
 };
 
 /** Parse "Beverly Hills, CA 90210" → { city, state, zip } */
 const parseCityField = (raw: string) => {
-  const parts = raw.split(', ');
-  const city = parts[0] ?? '';
-  const stateZip = parts[1]?.split(' ') ?? [];
-  const state = stateZip[0] ?? '';
-  const zip = stateZip[stateZip.length - 1] ?? '';
+  const parts = raw.split(", ");
+  const city = parts[0] ?? "";
+  const stateZip = parts[1]?.split(" ") ?? [];
+  const state = stateZip[0] ?? "";
+  const zip = stateZip[stateZip.length - 1] ?? "";
   return { city, state, zip };
 };
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-export function EditAddressScreen({ address }: Props) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+export function EditAddressScreen({ navigation, route }: Props) {
+  const address = route.params?.address;
+  const isEditing = Boolean(address);
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // Scale helpers (base 440 × 956)
@@ -73,16 +71,16 @@ export function EditAddressScreen({ address }: Props) {
   const parsed = address?.city ? parseCityField(address.city) : null;
 
   const [selectedType, setSelectedType] = useState<AddressType>(
-    (address?.title as AddressType) ?? 'Home',
+    (address?.title as AddressType) ?? "Home",
   );
-  const [isDefault, setIsDefault] = useState(address?.isDefault ?? true);
-  const [name, setName] = useState(address?.name ?? 'Jane Doe');
-  const [phone, setPhone] = useState(address?.phone ?? '+1 (555) 123-4567');
-  const [street, setStreet] = useState(address?.street ?? '123 Luxury Lane, Apt 4B');
-  const [city, setCity] = useState(parsed?.city ?? 'Beverly Hills');
-  const [state, setState] = useState(parsed?.state ?? 'CA');
-  const [zip, setZip] = useState(parsed?.zip ?? '90210');
-  const [country] = useState('United States'); // read-only
+  const [isDefault, setIsDefault] = useState(address?.isDefault ?? false);
+  const [name, setName] = useState(address?.name ?? "");
+  const [phone, setPhone] = useState(address?.phone ?? "");
+  const [street, setStreet] = useState(address?.street ?? "");
+  const [city, setCity] = useState(parsed?.city ?? "");
+  const [state, setState] = useState(parsed?.state ?? "");
+  const [zip, setZip] = useState(parsed?.zip ?? "");
+  const [country] = useState("United States"); // read-only
 
   // ── Toggle animation ──────────────────────────────────────────────────────
   const toggleAnim = useRef(new Animated.Value(isDefault ? 1 : 0)).current;
@@ -102,21 +100,24 @@ export function EditAddressScreen({ address }: Props) {
     outputRange: [2, sw(31.99) - sw(15.99) - 2],
   });
 
-// preserve default export for compatibility
+  // preserve default export for compatibility
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = () => {
-    showToast('Address saved successfully');
-    // navigation.goBack();
+    showToast("Address saved successfully");
+    navigation.goBack();
   };
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#121212' : '#F8FAFC'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#121212" : "#F8FAFC"}
       />
 
       <ScrollView
@@ -131,18 +132,28 @@ export function EditAddressScreen({ address }: Props) {
         {/* ── Header ── */}
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => { /* navigation.goBack() */ }}
+            onPress={() => navigation.goBack()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Text style={[styles.backArrow, { fontSize: sw(22), color: isDark ? '#FFFFFF' : '#111827' }]}>
+            <Text
+              style={[
+                styles.backArrow,
+                { fontSize: sw(22), color: isDark ? "#FFFFFF" : "#111827" },
+              ]}
+            >
               ←
             </Text>
           </TouchableOpacity>
 
           <View style={{ width: sw(16) }} />
 
-          <Text style={[styles.headerTitle, { fontSize: sw(20), color: isDark ? '#FFFFFF' : '#111827' }]}>
-            Edit address
+          <Text
+            style={[
+              styles.headerTitle,
+              { fontSize: sw(20), color: isDark ? "#FFFFFF" : "#111827" },
+            ]}
+          >
+            {isEditing ? "Edit address" : "Add address"}
           </Text>
         </View>
 
@@ -155,12 +166,12 @@ export function EditAddressScreen({ address }: Props) {
             {
               borderRadius: sw(16),
               padding: sw(25.09),
-              backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-              borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
               ...(isDark
                 ? {}
                 : {
-                    shadowColor: '#000',
+                    shadowColor: "#000",
                     shadowOpacity: 0.1,
                     shadowRadius: 3,
                     shadowOffset: { width: 0, height: 1 },
@@ -173,7 +184,12 @@ export function EditAddressScreen({ address }: Props) {
           <View style={styles.topRow}>
             {/* Address Type selector */}
             <View>
-              <Text style={[styles.fieldLabel, { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#0F172A" },
+                ]}
+              >
                 Address Type
               </Text>
               <View style={{ height: sh(7.99) }} />
@@ -192,11 +208,19 @@ export function EditAddressScreen({ address }: Props) {
                             height: sh(38.17),
                             borderRadius: sw(10),
                             backgroundColor: isSelected
-                              ? (isDark ? '#FFFFFF' : '#111827')
-                              : (isDark ? '#2A2A2A' : '#FFFFFF'),
+                              ? isDark
+                                ? "#FFFFFF"
+                                : "#111827"
+                              : isDark
+                                ? "#2A2A2A"
+                                : "#FFFFFF",
                             borderColor: isSelected
-                              ? (isDark ? '#FFFFFF' : '#111827')
-                              : (isDark ? '#404040' : '#E5E7EB'),
+                              ? isDark
+                                ? "#FFFFFF"
+                                : "#111827"
+                              : isDark
+                                ? "#404040"
+                                : "#E5E7EB",
                           },
                         ]}
                         activeOpacity={0.75}
@@ -207,8 +231,12 @@ export function EditAddressScreen({ address }: Props) {
                             {
                               fontSize: sw(14),
                               color: isSelected
-                                ? (isDark ? '#111827' : '#FFFFFF')
-                                : (isDark ? '#D1D5DB' : '#6A7282'),
+                                ? isDark
+                                  ? "#111827"
+                                  : "#FFFFFF"
+                                : isDark
+                                  ? "#D1D5DB"
+                                  : "#6A7282",
                             },
                           ]}
                         >
@@ -230,16 +258,26 @@ export function EditAddressScreen({ address }: Props) {
                   height: sh(66.19),
                   borderRadius: sw(14),
                   paddingHorizontal: sw(11.99),
-                  backgroundColor: isDark ? '#2A2A2A' : '#F9FAFB',
-                  borderColor: isDark ? '#404040' : '#F3F4F6',
+                  backgroundColor: isDark ? "#2A2A2A" : "#F9FAFB",
+                  borderColor: isDark ? "#404040" : "#F3F4F6",
                 },
               ]}
             >
               <View>
-                <Text style={[styles.toggleTitle, { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#111827' }]}>
+                <Text
+                  style={[
+                    styles.toggleTitle,
+                    { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#111827" },
+                  ]}
+                >
                   Default Address
                 </Text>
-                <Text style={[styles.toggleSubtitle, { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#6A7282' }]}>
+                <Text
+                  style={[
+                    styles.toggleSubtitle,
+                    { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#6A7282" },
+                  ]}
+                >
                   Use for shipping
                 </Text>
               </View>
@@ -253,8 +291,12 @@ export function EditAddressScreen({ address }: Props) {
                       height: sh(18.4),
                       borderRadius: 1000,
                       backgroundColor: isDefault
-                        ? (isDark ? '#FFFFFF' : '#030213')
-                        : (isDark ? '#404040' : '#E5E7EB'),
+                        ? isDark
+                          ? "#FFFFFF"
+                          : "#030213"
+                        : isDark
+                          ? "#404040"
+                          : "#E5E7EB",
                     },
                   ]}
                 >
@@ -266,8 +308,10 @@ export function EditAddressScreen({ address }: Props) {
                         height: sw(15.99),
                         borderRadius: sw(15.99) / 2,
                         backgroundColor: isDark
-                          ? isDefault ? '#030213' : '#2A2A2A'
-                          : '#FFFFFF',
+                          ? isDefault
+                            ? "#030213"
+                            : "#2A2A2A"
+                          : "#FFFFFF",
                         transform: [{ translateX: thumbTranslateX }],
                       },
                     ]}
@@ -284,7 +328,9 @@ export function EditAddressScreen({ address }: Props) {
             label="Full Name"
             value={name}
             onChangeText={setName}
-            sw={sw} sh={sh} isDark={isDark}
+            sw={sw}
+            sh={sh}
+            isDark={isDark}
           />
 
           <View style={{ height: sh(15.99) }} />
@@ -295,7 +341,9 @@ export function EditAddressScreen({ address }: Props) {
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
-            sw={sw} sh={sh} isDark={isDark}
+            sw={sw}
+            sh={sh}
+            isDark={isDark}
           />
 
           <View style={{ height: sh(15.99) }} />
@@ -305,7 +353,9 @@ export function EditAddressScreen({ address }: Props) {
             label="Address"
             value={street}
             onChangeText={setStreet}
-            sw={sw} sh={sh} isDark={isDark}
+            sw={sw}
+            sh={sh}
+            isDark={isDark}
           />
 
           <View style={{ height: sh(15.99) }} />
@@ -313,11 +363,25 @@ export function EditAddressScreen({ address }: Props) {
           {/* City + State */}
           <View style={styles.rowFields}>
             <View style={{ flex: 1 }}>
-              <FormField label="City" value={city} onChangeText={setCity} sw={sw} sh={sh} isDark={isDark} />
+              <FormField
+                label="City"
+                value={city}
+                onChangeText={setCity}
+                sw={sw}
+                sh={sh}
+                isDark={isDark}
+              />
             </View>
             <View style={{ width: sw(15.99) }} />
             <View style={{ flex: 1 }}>
-              <FormField label="State" value={state} onChangeText={setState} sw={sw} sh={sh} isDark={isDark} />
+              <FormField
+                label="State"
+                value={state}
+                onChangeText={setState}
+                sw={sw}
+                sh={sh}
+                isDark={isDark}
+              />
             </View>
           </View>
 
@@ -326,11 +390,27 @@ export function EditAddressScreen({ address }: Props) {
           {/* ZIP + Country */}
           <View style={styles.rowFields}>
             <View style={{ flex: 1 }}>
-              <FormField label="ZIP Code" value={zip} onChangeText={setZip} keyboardType="numeric" sw={sw} sh={sh} isDark={isDark} />
+              <FormField
+                label="ZIP Code"
+                value={zip}
+                onChangeText={setZip}
+                keyboardType="numeric"
+                sw={sw}
+                sh={sh}
+                isDark={isDark}
+              />
             </View>
             <View style={{ width: sw(15.99) }} />
             <View style={{ flex: 1 }}>
-              <FormField label="Country" value={country} onChangeText={() => {}} editable={false} sw={sw} sh={sh} isDark={isDark} />
+              <FormField
+                label="Country"
+                value={country}
+                onChangeText={() => {}}
+                editable={false}
+                sw={sw}
+                sh={sh}
+                isDark={isDark}
+              />
             </View>
           </View>
         </View>
@@ -345,14 +425,23 @@ export function EditAddressScreen({ address }: Props) {
             {
               height: sh(48),
               borderRadius: sw(14),
-              backgroundColor: isDark ? '#FFFFFF' : '#111827',
+              backgroundColor: isDark ? "#FFFFFF" : "#111827",
             },
           ]}
           activeOpacity={0.85}
         >
-          <Text style={{ fontSize: sw(18), color: isDark ? '#111827' : '#FFFFFF' }}>✓</Text>
+          <Text
+            style={{ fontSize: sw(18), color: isDark ? "#111827" : "#FFFFFF" }}
+          >
+            ✓
+          </Text>
           <View style={{ width: sw(8) }} />
-          <Text style={[styles.saveButtonText, { fontSize: sw(16), color: isDark ? '#111827' : '#FFFFFF' }]}>
+          <Text
+            style={[
+              styles.saveButtonText,
+              { fontSize: sw(16), color: isDark ? "#111827" : "#FFFFFF" },
+            ]}
+          >
             Save Address
           </Text>
         </TouchableOpacity>
@@ -368,7 +457,7 @@ interface FormFieldProps {
   value: string;
   onChangeText: (t: string) => void;
   editable?: boolean;
-  keyboardType?: 'default' | 'phone-pad' | 'numeric' | 'email-address';
+  keyboardType?: "default" | "phone-pad" | "numeric" | "email-address";
   sw: (v: number) => number;
   sh: (v: number) => number;
   isDark: boolean;
@@ -379,22 +468,29 @@ function FormField({
   value,
   onChangeText,
   editable = true,
-  keyboardType = 'default',
+  keyboardType = "default",
   sw,
   sh,
   isDark,
 }: FormFieldProps) {
   const bgColor = editable
-    ? (isDark ? '#2A2A2A' : '#F9FAFB')
-    : (isDark ? '#1E1E1E' : '#F3F4F6');
+    ? isDark
+      ? "#2A2A2A"
+      : "#F9FAFB"
+    : isDark
+      ? "#1E1E1E"
+      : "#F3F4F6";
 
-  const textColor = editable
-    ? (isDark ? '#D1D5DB' : '#717182')
-    : '#6A7282';
+  const textColor = editable ? (isDark ? "#D1D5DB" : "#717182") : "#6A7282";
 
   return (
     <View>
-      <Text style={[styles.fieldLabel, { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+      <Text
+        style={[
+          styles.fieldLabel,
+          { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#0F172A" },
+        ]}
+      >
         {label}
       </Text>
       <View style={{ height: sh(7.99) }} />
@@ -405,7 +501,7 @@ function FormField({
             height: sh(35.98),
             borderRadius: sw(8),
             backgroundColor: bgColor,
-            borderColor: isDark ? '#404040' : '#E5E7EB',
+            borderColor: isDark ? "#404040" : "#E5E7EB",
           },
         ]}
       >
@@ -422,7 +518,7 @@ function FormField({
           onChangeText={onChangeText}
           editable={editable}
           keyboardType={keyboardType}
-          placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+          placeholderTextColor={isDark ? "#6B7280" : "#9CA3AF"}
         />
       </View>
     </View>
@@ -436,92 +532,92 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   backArrow: {
-    fontWeight: '600',
+    fontWeight: "600",
   },
   headerTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 28,
   },
   formCard: {
     borderWidth: 1.1,
   },
   topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
   },
   typeButtonsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   typeButton: {
     borderWidth: 1.1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   typeButtonText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
   },
   toggleBox: {
     borderWidth: 1.1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   toggleTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 20,
   },
   toggleSubtitle: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 16,
   },
   toggleTrack: {
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   toggleThumb: {
-    position: 'absolute',
-    shadowColor: '#000',
+    position: "absolute",
+    shadowColor: "#000",
     shadowOpacity: 0.15,
     shadowRadius: 2,
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
   rowFields: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   fieldLabel: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
   },
   inputBox: {
     borderWidth: 1.1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
+    flexDirection: "row",
+    alignItems: "center",
+    overflow: "hidden",
   },
   textInput: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     flex: 1,
     padding: 0,
   },
   saveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   saveButtonText: {
-    fontFamily: 'Inter',
-    fontWeight: '600',
+    fontFamily: "Inter",
+    fontWeight: "600",
     lineHeight: 24,
   },
 });

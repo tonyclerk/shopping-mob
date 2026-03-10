@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "shopping_app",
+    "name": "Almo",
     "slug": "shopping_app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./src/assets/app-icon.png",
+    "icon": "./src/assets/icon.png",
     "scheme": "shoppingapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -14,7 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./src/assets/app-icon.png"
+        "foregroundImage": "./src/assets/icon.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -22,14 +22,14 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./src/assets/app-icon.png"
+      "favicon": "./src/assets/icon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./src/assets/app-icon.png",
+          "image": "./src/assets/icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",

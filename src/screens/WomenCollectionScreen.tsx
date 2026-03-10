@@ -4,12 +4,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FilterPill } from "../components/FilterPill";
 import { ProductCard } from "../components/ProductCard";
@@ -70,7 +70,10 @@ const WomenCollectionScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const productsQuery = query(collection(db, "products"), orderBy("createdAt", "desc"));
+    const productsQuery = query(
+      collection(db, "products"),
+      orderBy("createdAt", "desc"),
+    );
 
     const unsub = onSnapshot(
       productsQuery,
@@ -81,23 +84,23 @@ const WomenCollectionScreen = ({ navigation }: any) => {
 
             return {
               id: doc.id,
-              sellerId:
-                d.sellerId == null ? "" : String(d.sellerId),
+              sellerId: d.sellerId == null ? "" : String(d.sellerId),
               title: d.title ?? d.name ?? "",
               rating: Number(d.rating) || 0,
               reviews: Number(d.reviews) || 0,
               price: Number(d.price) || 0,
-              originalPrice: d.originalPrice != null ? Number(d.originalPrice) : undefined,
+              originalPrice:
+                d.originalPrice != null ? Number(d.originalPrice) : undefined,
               image: d.image ? { uri: d.image } : "",
               colors: Array.isArray(d.colors)
                 ? d.colors.filter((value: unknown) => typeof value === "string")
                 : [],
               hasSale: Boolean(d.hasSale),
-              description:
-                d.description == null ? "" : String(d.description),
+              description: d.description == null ? "" : String(d.description),
               category: d.category ?? "",
               subcategory: d.subcategory ?? d.category ?? "",
-              gender: d.gender ?? d.department ?? d.targetAudience ?? d.sex ?? "",
+              gender:
+                d.gender ?? d.department ?? d.targetAudience ?? d.sex ?? "",
             } as WomenProduct;
           })
           .filter(
@@ -119,7 +122,9 @@ const WomenCollectionScreen = ({ navigation }: any) => {
 
   const toggleFilter = (filter: string) => {
     setActiveFilters((prev) =>
-      prev.includes(filter) ? prev.filter((f) => f !== filter) : [...prev, filter],
+      prev.includes(filter)
+        ? prev.filter((f) => f !== filter)
+        : [...prev, filter],
     );
   };
 
@@ -127,7 +132,8 @@ const WomenCollectionScreen = ({ navigation }: any) => {
     const filtered = products.filter((item) => {
       if (
         selectedSubcategory !== "All" &&
-        (item.subcategory ?? "").toLowerCase() !== selectedSubcategory.toLowerCase()
+        (item.subcategory ?? "").toLowerCase() !==
+          selectedSubcategory.toLowerCase()
       ) {
         return false;
       }
@@ -152,14 +158,26 @@ const WomenCollectionScreen = ({ navigation }: any) => {
       <ScrollView>
         <Pressable style={styles.backRow} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={16} color={theme.textSecondary} />
-          <Text style={[styles.backText, { color: theme.textSecondary }]}>Back to Home</Text>
+          <Text style={[styles.backText, { color: theme.textSecondary }]}>
+            Back to Home
+          </Text>
         </Pressable>
 
-        <Text style={[styles.title, { color: theme.text }]}>Women Collection</Text>
+        <Text style={[styles.title, { color: theme.text }]}>
+          Women Collection
+        </Text>
 
         <View style={styles.filterRow}>
-          <FilterPill text="Fast Delivery" activeFilters={activeFilters} toggleFilter={toggleFilter} />
-          <FilterPill text="Highly Rated" activeFilters={activeFilters} toggleFilter={toggleFilter} />
+          <FilterPill
+            text="Fast Delivery"
+            activeFilters={activeFilters}
+            toggleFilter={toggleFilter}
+          />
+          <FilterPill
+            text="Highly Rated"
+            activeFilters={activeFilters}
+            toggleFilter={toggleFilter}
+          />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -176,7 +194,11 @@ const WomenCollectionScreen = ({ navigation }: any) => {
         </ScrollView>
 
         {loading ? (
-          <ActivityIndicator size="large" color="#D4AF37" style={{ marginTop: 60 }} />
+          <ActivityIndicator
+            size="large"
+            color="#D4AF37"
+            style={{ marginTop: 60 }}
+          />
         ) : visibleProducts.length === 0 ? (
           <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
             No women&apos;s products available yet.
@@ -190,12 +212,23 @@ const WomenCollectionScreen = ({ navigation }: any) => {
         )}
       </ScrollView>
 
-      <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Pressable style={styles.bottomButton} onPress={() => setShowSort(true)}>
+      <View
+        style={[
+          styles.bottomBar,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
+        <Pressable
+          style={styles.bottomButton}
+          onPress={() => setShowSort(true)}
+        >
           <Text style={[styles.bottomText, { color: theme.text }]}>SORT</Text>
         </Pressable>
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        <Pressable style={styles.bottomButton} onPress={() => setShowFilter(true)}>
+        <Pressable
+          style={styles.bottomButton}
+          onPress={() => setShowFilter(true)}
+        >
           <Text style={[styles.bottomText, { color: theme.text }]}>FILTER</Text>
         </Pressable>
       </View>
@@ -203,19 +236,23 @@ const WomenCollectionScreen = ({ navigation }: any) => {
       {showSort && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Sort By</Text>
-            {["Price: Low to High", "Price: High to Low", "Highest Rated"].map((option) => (
-              <Pressable
-                key={option}
-                style={styles.modalOption}
-                onPress={() => {
-                  setSortOption(option);
-                  setShowSort(false);
-                }}
-              >
-                <Text style={{ color: theme.text }}>{option}</Text>
-              </Pressable>
-            ))}
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              Sort By
+            </Text>
+            {["Price: Low to High", "Price: High to Low", "Highest Rated"].map(
+              (option) => (
+                <Pressable
+                  key={option}
+                  style={styles.modalOption}
+                  onPress={() => {
+                    setSortOption(option);
+                    setShowSort(false);
+                  }}
+                >
+                  <Text style={{ color: theme.text }}>{option}</Text>
+                </Pressable>
+              ),
+            )}
             <Pressable onPress={() => setShowSort(false)}>
               <Text style={styles.closeText}>Close</Text>
             </Pressable>
@@ -226,7 +263,9 @@ const WomenCollectionScreen = ({ navigation }: any) => {
       {showFilter && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Filter</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              Filter
+            </Text>
             {["Fast Delivery", "Highly Rated"].map((filter) => (
               <Pressable
                 key={filter}

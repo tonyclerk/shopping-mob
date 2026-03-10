@@ -1,21 +1,21 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
-  ScrollView,
-  SafeAreaView,
-  Pressable,
-  Dimensions,
+    Dimensions,
+    Image,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { addToCart } from "../services/cartService";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
+import { addToCart } from "../services/cartService";
 import {
-  addToWishlist,
-  isWishlisted,
-  removeWishlistByProductId,
+    addToWishlist,
+    isWishlisted,
+    removeWishlistByProductId,
 } from "../services/wishlistService";
 
 const { width } = Dimensions.get("window");
@@ -55,15 +55,9 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     description = "",
   } = route.params || {};
 
-  const resolvedProductId =
-    String(
-      id ||
-        productId ||
-        product?.id ||
-        product?.productId ||
-        title ||
-        "",
-    ).trim();
+  const resolvedProductId = String(
+    id || productId || product?.id || product?.productId || title || "",
+  ).trim();
   const resolvedImage =
     typeof image === "string"
       ? image
@@ -74,10 +68,10 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           : typeof product?.image?.uri === "string"
             ? product.image.uri
             : "";
-  const resolvedSellerId = String(
-    sellerId || product?.sellerId || "",
-  ).trim();
-  const resolvedCategory = String(product?.category ?? route.params?.category ?? "");
+  const resolvedSellerId = String(sellerId || product?.sellerId || "").trim();
+  const resolvedCategory = String(
+    product?.category ?? route.params?.category ?? "",
+  );
 
   const resolvedDescription =
     String(description || product?.description || "").trim() ||
@@ -116,9 +110,13 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.imageContainer}>
           <Image source={{ uri: resolvedImage }} style={styles.productImage} />
 
-          <View style={[styles.priceBadge, { backgroundColor: theme.overlayCard }]}>
+          <View
+            style={[styles.priceBadge, { backgroundColor: theme.overlayCard }]}
+          >
             <Ionicons name="pricetag-outline" size={16} color="#D4AF37" />
-            <Text style={[styles.priceBadgeText, { color: theme.text }]}>${price.toFixed(2)}</Text>
+            <Text style={[styles.priceBadgeText, { color: theme.text }]}>
+              ${price.toFixed(2)}
+            </Text>
           </View>
         </View>
 
@@ -127,18 +125,26 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
 
           <View style={styles.ratingRow}>
-            <Text style={[styles.rating, { color: theme.text }]}>Rating {rating} / 5</Text>
-            <Text style={[styles.reviews, { color: theme.textSecondary }]}>Read {reviews} reviews</Text>
+            <Text style={[styles.rating, { color: theme.text }]}>
+              Rating {rating} / 5
+            </Text>
+            <Text style={[styles.reviews, { color: theme.textSecondary }]}>
+              Read {reviews} reviews
+            </Text>
           </View>
 
           <View style={[styles.priceBox, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.priceMain, { color: theme.text }]}>${price.toFixed(2)}</Text>
+            <Text style={[styles.priceMain, { color: theme.text }]}>
+              ${price.toFixed(2)}
+            </Text>
             <Text style={[styles.taxText, { color: theme.textSecondary }]}>
               Includes taxes & duties. Free shipping over $500
             </Text>
           </View>
 
-          <Text style={[styles.sectionLabel, { color: theme.text }]}>Color: {selectedColor}</Text>
+          <Text style={[styles.sectionLabel, { color: theme.text }]}>
+            Color: {selectedColor}
+          </Text>
 
           <View style={styles.colorRow}>
             {colors.map((c) => {
@@ -164,8 +170,12 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           <View style={styles.sizeHeader}>
-            <Text style={[styles.sectionLabel, { color: theme.text }]}>Size</Text>
-            <Text style={[styles.sizeGuide, { color: theme.textSecondary }]}>Size Guide</Text>
+            <Text style={[styles.sectionLabel, { color: theme.text }]}>
+              Size
+            </Text>
+            <Text style={[styles.sizeGuide, { color: theme.textSecondary }]}>
+              Size Guide
+            </Text>
           </View>
 
           <View style={styles.sizeRow}>
@@ -199,11 +209,15 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           <View style={[styles.quantityBox, { borderColor: theme.border }]}>
-            <Pressable onPress={() => quantity > 1 && setQuantity(quantity - 1)}>
+            <Pressable
+              onPress={() => quantity > 1 && setQuantity(quantity - 1)}
+            >
               <Text style={[styles.qtyButton, { color: theme.text }]}>-</Text>
             </Pressable>
 
-            <Text style={[styles.qtyValue, { color: theme.text }]}>{quantity}</Text>
+            <Text style={[styles.qtyValue, { color: theme.text }]}>
+              {quantity}
+            </Text>
 
             <Pressable onPress={() => setQuantity(quantity + 1)}>
               <Text style={[styles.qtyButton, { color: theme.text }]}>+</Text>
@@ -238,7 +252,9 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             </Text>
           </Pressable>
 
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Description</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            Description
+          </Text>
           <Text style={[styles.description, { color: theme.textSecondary }]}>
             {resolvedDescription}
           </Text>

@@ -1,21 +1,20 @@
-import React, { useState , useEffect } from 'react';
+import { collection, getDocs, orderBy, query } from "firebase/firestore";
+import React, { useEffect, useState } from "react";
 import {
-  View,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-} from 'react-native';
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 import { auth, db } from "../services/firebase";
 
 // Uncomment when using React Navigation:
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from "@react-navigation/native";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,7 +23,7 @@ interface OrderData {
   orderNumber: string;
   date: string;
   price: number;
-  status: 'Processing' | 'Shipped' | 'Delivered';
+  status: "Processing" | "Shipped" | "Delivered";
   statusColor: string;
   statusBgColor: string;
   statusBorderColor: string;
@@ -66,19 +65,17 @@ interface OrderData {
 //   },
 // ];
 
-
 // Status icon map (emoji → replace with react-native-vector-icons if needed)
 const STATUS_EMOJI: Record<string, string> = {
-  Processing: '🔄',
-  Shipped: '🚚',
-  Delivered: '✅',
+  Processing: "🔄",
+  Shipped: "🚚",
+  Delivered: "✅",
 };
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function MyOrdersScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
@@ -86,7 +83,7 @@ export function MyOrdersScreen() {
   const navigation = useNavigation<any>();
 
   const handleViewDetails = (order: OrderData) => {
-    navigation.navigate('OrderDetail', {
+    navigation.navigate("OrderDetail", {
       orderId: order.orderId,
       orderNumber: order.orderNumber,
       date: order.date,
@@ -97,68 +94,72 @@ export function MyOrdersScreen() {
 
   const [orders, setOrders] = useState<OrderData[]>([]);
 
-useEffect(() => {
-  fetchOrders();
-}, []);
+  useEffect(() => {
+    fetchOrders();
+  }, []);
 
-function normalizeStatus(status: string): 'Processing' | 'Shipped' | 'Delivered' {
-  const value = status.toLowerCase();
-  if (value === 'delivered') return 'Delivered';
-  if (value === 'shipped') return 'Shipped';
-  return 'Processing';
-}
+  function normalizeStatus(
+    status: string,
+  ): "Processing" | "Shipped" | "Delivered" {
+    const value = status.toLowerCase();
+    if (value === "delivered") return "Delivered";
+    if (value === "shipped") return "Shipped";
+    return "Processing";
+  }
 
-async function fetchOrders() {
-  const user = auth.currentUser;
-  if (!user) return;
+  async function fetchOrders() {
+    const user = auth.currentUser;
+    if (!user) return;
 
-  const ordersRef = query(
-    collection(db, "users", user.uid, "orders"),
-    orderBy("createdAt", "desc")
-  );
+    const ordersRef = query(
+      collection(db, "users", user.uid, "orders"),
+      orderBy("createdAt", "desc"),
+    );
 
-  const snapshot = await getDocs(ordersRef);
+    const snapshot = await getDocs(ordersRef);
 
-  const data: OrderData[] = snapshot.docs.map((doc) => {
-    const d: any = doc.data();
-    const normalizedStatus = normalizeStatus(d.status ?? "Processing");
+    const data: OrderData[] = snapshot.docs.map((doc) => {
+      const d: any = doc.data();
+      const normalizedStatus = normalizeStatus(d.status ?? "Processing");
 
-    return {
-      orderId: doc.id,
-      orderNumber: d.orderNumber ?? doc.id.slice(0, 10).toUpperCase(),
-      date: d.createdAt?.toDate?.().toLocaleDateString() ?? "Recently",
-      price: d.total ?? 0,
-      status: normalizedStatus,
-      statusColor:
-        normalizedStatus === "Delivered"
-          ? "#00A63E"
-          : normalizedStatus === "Shipped"
-          ? "#F54900"
-          : "#155DFC",
-      statusBgColor:
-        normalizedStatus === "Delivered"
-          ? "#F0FDF4"
-          : normalizedStatus === "Shipped"
-          ? "#FFF7ED"
-          : "#EFF6FF",
-      statusBorderColor:
-        normalizedStatus === "Delivered"
-          ? "#DCFCE7"
-          : normalizedStatus === "Shipped"
-          ? "#FFEDD4"
-          : "#DBEAFE",
-      productCount: d.items?.length ?? 1,
-    };
-  });
+      return {
+        orderId: doc.id,
+        orderNumber: d.orderNumber ?? doc.id.slice(0, 10).toUpperCase(),
+        date: d.createdAt?.toDate?.().toLocaleDateString() ?? "Recently",
+        price: d.total ?? 0,
+        status: normalizedStatus,
+        statusColor:
+          normalizedStatus === "Delivered"
+            ? "#00A63E"
+            : normalizedStatus === "Shipped"
+              ? "#F54900"
+              : "#155DFC",
+        statusBgColor:
+          normalizedStatus === "Delivered"
+            ? "#F0FDF4"
+            : normalizedStatus === "Shipped"
+              ? "#FFF7ED"
+              : "#EFF6FF",
+        statusBorderColor:
+          normalizedStatus === "Delivered"
+            ? "#DCFCE7"
+            : normalizedStatus === "Shipped"
+              ? "#FFEDD4"
+              : "#DBEAFE",
+        productCount: d.items?.length ?? 1,
+      };
+    });
 
-  setOrders(data);
-}
+    setOrders(data);
+  }
 
   return (
-    <View style={[styles.root, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}>
+    <View
+      style={[styles.root, { backgroundColor: isDark ? "#121212" : "#F8FAFC" }]}
+    >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* ── Header (SafeArea top only) ── */}
@@ -166,8 +167,10 @@ async function fetchOrders() {
         style={[
           styles.headerSafeArea,
           {
-            backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#374151' : '#E5E7EB',
+            backgroundColor: isDark
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#374151" : "#E5E7EB",
           },
         ]}
       >
@@ -181,14 +184,23 @@ async function fetchOrders() {
           ]}
         >
           <TouchableOpacity
-            onPress={() => { /* navigation.goBack() */ }}
+            onPress={() => navigation.goBack()}
             style={[
               styles.backButton,
-              { width: sw(35.98), height: sw(35.98), borderRadius: sw(35.98) / 2 },
+              {
+                width: sw(35.98),
+                height: sw(35.98),
+                borderRadius: sw(35.98) / 2,
+              },
             ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={{ fontSize: sw(16), color: isDark ? '#F9FAFB' : '#000000' }}>
+            <Text
+              style={{
+                fontSize: sw(16),
+                color: isDark ? "#F9FAFB" : "#000000",
+              }}
+            >
               ←
             </Text>
           </TouchableOpacity>
@@ -198,7 +210,7 @@ async function fetchOrders() {
           <Text
             style={[
               styles.headerTitle,
-              { fontSize: sw(18), color: isDark ? '#F9FAFB' : '#111827' },
+              { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#111827" },
             ]}
           >
             My Orders
@@ -224,7 +236,9 @@ async function fetchOrders() {
               isDark={isDark}
               onViewDetails={() => handleViewDetails(order)}
             />
-            {index < orders.length - 1 && <View style={{ height: sh(23.99) }} />}
+            {index < orders.length - 1 && (
+              <View style={{ height: sh(23.99) }} />
+            )}
           </View>
         ))}
       </ScrollView>
@@ -256,11 +270,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
 
   // Stacked avatar strip width: 1 item = 40, 2 = 68, 3 = 96 (matches Flutter logic)
   const avatarStripWidth =
-    productCount === 1
-      ? sw(39.99)
-      : productCount === 2
-      ? sw(67.99)
-      : sw(95.99);
+    productCount === 1 ? sw(39.99) : productCount === 2 ? sw(67.99) : sw(95.99);
 
   return (
     <View
@@ -271,8 +281,8 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
           paddingHorizontal: sw(21.1),
           paddingBottom: 1.1,
           borderRadius: 16,
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+          borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
         },
       ]}
     >
@@ -284,7 +294,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
             <Text
               style={[
                 styles.orderNumber,
-                { fontSize: sw(16), color: isDark ? '#F9FAFB' : '#111827' },
+                { fontSize: sw(16), color: isDark ? "#F9FAFB" : "#111827" },
               ]}
               numberOfLines={1}
             >
@@ -326,7 +336,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
           <Text
             style={[
               styles.dateText,
-              { fontSize: sw(14), color: isDark ? '#9CA3AF' : '#6A7282' },
+              { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#6A7282" },
             ]}
           >
             {date}
@@ -337,7 +347,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
         <Text
           style={[
             styles.price,
-            { fontSize: sw(18), color: isDark ? '#F9FAFB' : '#111827' },
+            { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#111827" },
           ]}
         >
           ${price.toFixed(2)}
@@ -356,12 +366,12 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
               style={[
                 styles.avatarOuter,
                 {
-                  position: 'absolute',
+                  position: "absolute",
                   left: i * sw(28),
                   width: sw(39.99),
                   height: sw(39.99),
                   borderRadius: sw(39.99) / 2,
-                  borderColor: isDark ? '#1E1E1E' : '#FFFFFF',
+                  borderColor: isDark ? "#1E1E1E" : "#FFFFFF",
                 },
               ]}
             >
@@ -370,7 +380,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
                   styles.avatarInner,
                   {
                     borderRadius: sw(39.99) / 2,
-                    backgroundColor: isDark ? '#374151' : '#F3F4F6',
+                    backgroundColor: isDark ? "#374151" : "#F3F4F6",
                   },
                 ]}
               >
@@ -389,8 +399,8 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
             {
               height: sh(31.99),
               paddingHorizontal: sw(12),
-              backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-              borderColor: isDark ? '#374151' : 'rgba(0,0,0,0.1)',
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#374151" : "rgba(0,0,0,0.1)",
               borderRadius: 1000,
             },
           ]}
@@ -399,7 +409,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
           <Text
             style={[
               styles.viewDetailsText,
-              { fontSize: sw(12), color: isDark ? '#F9FAFB' : '#0A0A0A' },
+              { fontSize: sw(12), color: isDark ? "#F9FAFB" : "#0A0A0A" },
             ]}
           >
             View Details
@@ -424,68 +434,68 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1.1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
+    fontFamily: "Arial",
+    fontWeight: "700",
     lineHeight: 28,
   },
   // Order card
   card: {
     borderWidth: 1.1,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
   cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
   },
   orderNumberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
   },
   orderNumber: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
+    fontFamily: "Arial",
+    fontWeight: "700",
     lineHeight: 24,
   },
   statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderWidth: 1.1,
   },
   statusText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 16,
   },
   dateText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 20,
   },
   price: {
-    fontFamily: 'Times New Roman',
-    fontWeight: '700',
+    fontFamily: "Times New Roman",
+    fontWeight: "700",
     lineHeight: 28,
     flexShrink: 0,
   },
   // Footer row
   cardFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingBottom: 16,
   },
   // Avatars
@@ -495,19 +505,19 @@ const styles = StyleSheet.create({
   },
   avatarInner: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   // View details
   viewDetailsButton: {
     borderWidth: 1.1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   viewDetailsText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 16,
   },
 });

@@ -1,6 +1,6 @@
 import React from "react";
-import CategoryCollectionScreen from "./CategoryCollectionScreen";
 import { categories } from "../data/watchesData";
+import CategoryCollectionScreen from "./CategoryCollectionScreen";
 
 const WatchesCollectionScreen = ({ navigation }: any) => {
   return (

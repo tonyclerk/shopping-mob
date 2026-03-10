@@ -1,19 +1,19 @@
 import React, { useState } from "react";
 import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  useColorScheme,
-  useWindowDimensions,
-  View,
+    Image,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    useColorScheme,
+    useWindowDimensions,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { placeOrder } from "../services/orderService";
 import { CartItem } from "./CartScreen";
 
@@ -301,9 +301,7 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
             {/* Action buttons row */}
             <View style={styles.actionRow}>
               <TouchableOpacity
-                onPress={() => {
-                  /* navigation.goBack() */
-                }}
+                onPress={() => navigation?.goBack()}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Text

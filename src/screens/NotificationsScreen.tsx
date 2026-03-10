@@ -1,16 +1,17 @@
-import React, { useRef } from 'react';
+import React, { useRef } from "react";
+import { useNavigation } from "@react-navigation/native";
 import {
-  View,
+  Animated,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-  Animated,
-} from 'react-native';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
@@ -30,47 +31,47 @@ interface NotificationItemConfig {
 
 const PUSH_ITEMS: NotificationItemConfig[] = [
   {
-    key: 'orderStatus',
-    emoji: '🚚',
-    iconBg: { dark: '#1E3A5F', light: '#EFF6FF' },
-    iconColor: { dark: '#60A5FA', light: '#155DFC' },
-    title: 'Order Status',
-    subtitle: 'Get updates when your order status changes',
+    key: "orderStatus",
+    emoji: "🚚",
+    iconBg: { dark: "#1E3A5F", light: "#EFF6FF" },
+    iconColor: { dark: "#60A5FA", light: "#155DFC" },
+    title: "Order Status",
+    subtitle: "Get updates when your order status changes",
   },
   {
-    key: 'promotions',
-    emoji: '🏷️',
-    iconBg: { dark: '#3F2F0A', light: '#FEFCE8' },
-    iconColor: { dark: '#F59E0B', light: '#D08700' },
-    title: 'Promotions & Offers',
-    subtitle: 'Receive special offers and discounts',
+    key: "promotions",
+    emoji: "🏷️",
+    iconBg: { dark: "#3F2F0A", light: "#FEFCE8" },
+    iconColor: { dark: "#F59E0B", light: "#D08700" },
+    title: "Promotions & Offers",
+    subtitle: "Receive special offers and discounts",
   },
   {
-    key: 'newArrivals',
-    emoji: '🛍️',
-    iconBg: { dark: '#3B2952', light: '#FAF5FF' },
-    iconColor: { dark: '#C084FC', light: '#9810FA' },
-    title: 'New Arrivals',
-    subtitle: 'Be the first to know about new collections',
+    key: "newArrivals",
+    emoji: "🛍️",
+    iconBg: { dark: "#3B2952", light: "#FAF5FF" },
+    iconColor: { dark: "#C084FC", light: "#9810FA" },
+    title: "New Arrivals",
+    subtitle: "Be the first to know about new collections",
   },
 ];
 
 const EMAIL_ITEMS: NotificationItemConfig[] = [
   {
-    key: 'newsletter',
-    emoji: '✉️',
-    iconBg: { dark: '#2A2A2A', light: '#F9FAFB' },
-    iconColor: { dark: '#D1D5DB', light: '#4A5565' },
-    title: 'Newsletter',
-    subtitle: 'Weekly digest of trends and news',
+    key: "newsletter",
+    emoji: "✉️",
+    iconBg: { dark: "#2A2A2A", light: "#F9FAFB" },
+    iconColor: { dark: "#D1D5DB", light: "#4A5565" },
+    title: "Newsletter",
+    subtitle: "Weekly digest of trends and news",
   },
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function NotificationsScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const navigation = useNavigation<any>();
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
@@ -93,12 +94,12 @@ export function NotificationsScreen() {
     {
       padding: sw(25.09),
       borderRadius: sw(16),
-      backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-      borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+      backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+      borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
       ...(isDark
         ? {}
         : {
-            shadowColor: '#000',
+            shadowColor: "#000",
             shadowOpacity: 0.1,
             shadowRadius: 3,
             shadowOffset: { width: 0, height: 1 },
@@ -110,11 +111,14 @@ export function NotificationsScreen() {
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* ── Header ── */}
@@ -124,25 +128,29 @@ export function NotificationsScreen() {
           {
             height: sh(65.08),
             paddingHorizontal: sw(15.99),
-            backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+            backgroundColor: isDark
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
           },
         ]}
       >
         <TouchableOpacity
-          onPress={() => { /* navigation.goBack() */ }}
+          onPress={() => navigation.goBack()}
           style={[
             styles.backButton,
             {
               width: sw(35.98),
               height: sw(35.98),
               borderRadius: sw(35.98) / 2,
-              backgroundColor: isDark ? '#2A2A2A' : 'transparent',
+              backgroundColor: isDark ? "#2A2A2A" : "transparent",
             },
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={{ fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' }}>
+          <Text
+            style={{ fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }}
+          >
             ←
           </Text>
         </TouchableOpacity>
@@ -152,7 +160,7 @@ export function NotificationsScreen() {
         <Text
           style={[
             styles.headerTitle,
-            { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+            { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
           ]}
         >
           Notifications
@@ -173,7 +181,7 @@ export function NotificationsScreen() {
           <Text
             style={[
               styles.sectionTitle,
-              { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+              { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
             ]}
           >
             Push Notifications
@@ -201,7 +209,7 @@ export function NotificationsScreen() {
           <Text
             style={[
               styles.sectionTitle,
-              { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+              { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
             ]}
           >
             Email Preferences
@@ -265,12 +273,14 @@ function NotificationRow({
   });
 
   const trackColor = value
-    ? isDark ? '#FFFFFF' : '#030213'
-    : isDark ? '#404040' : '#CBCED4';
+    ? isDark
+      ? "#FFFFFF"
+      : "#030213"
+    : isDark
+      ? "#404040"
+      : "#CBCED4";
 
-  const thumbColor = isDark
-    ? value ? '#030213' : '#2A2A2A'
-    : '#FFFFFF';
+  const thumbColor = isDark ? (value ? "#030213" : "#2A2A2A") : "#FFFFFF";
 
   return (
     <View style={styles.notifRow}>
@@ -288,7 +298,12 @@ function NotificationRow({
             },
           ]}
         >
-          <Text style={{ fontSize: sw(18), color: isDark ? iconColor.dark : iconColor.light }}>
+          <Text
+            style={{
+              fontSize: sw(18),
+              color: isDark ? iconColor.dark : iconColor.light,
+            }}
+          >
             {emoji}
           </Text>
         </View>
@@ -300,7 +315,7 @@ function NotificationRow({
           <Text
             style={[
               styles.notifTitle,
-              { fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' },
+              { fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" },
             ]}
           >
             {title}
@@ -308,7 +323,7 @@ function NotificationRow({
           <Text
             style={[
               styles.notifSubtitle,
-              { fontSize: sw(14), color: isDark ? '#D1D5DB' : '#6A7282' },
+              { fontSize: sw(14), color: isDark ? "#D1D5DB" : "#6A7282" },
             ]}
           >
             {subtitle}
@@ -355,17 +370,17 @@ const styles = StyleSheet.create({
   },
   // Header
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderBottomWidth: 1.1,
   },
   backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 28,
   },
   // Card
@@ -373,48 +388,48 @@ const styles = StyleSheet.create({
     borderWidth: 1.1,
   },
   sectionTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 27,
   },
   // Notification row
   notifRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   notifLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
     marginRight: 12,
   },
   iconCircle: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     flexShrink: 0,
   },
   notifTextBlock: {
     flex: 1,
   },
   notifTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 24,
   },
   notifSubtitle: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 20,
   },
   // Toggle
   toggleTrack: {
-    justifyContent: 'center',
+    justifyContent: "center",
     flexShrink: 0,
   },
   toggleThumb: {
-    position: 'absolute',
-    shadowColor: '#000',
+    position: "absolute",
+    shadowColor: "#000",
     shadowOpacity: 0.15,
     shadowRadius: 2,
     shadowOffset: { width: 0, height: 1 },

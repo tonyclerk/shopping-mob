@@ -4,12 +4,12 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { db } from "../services/firebase"; // 👈 adjust path
 
 import { FilterPill } from "../components/FilterPill";
@@ -51,7 +51,9 @@ const MenCollectionScreen = ({ navigation }: any) => {
   };
 
   const isClothingCategory = (value: unknown): boolean => {
-    return typeof value === "string" && value.trim().toLowerCase() === "clothing";
+    return (
+      typeof value === "string" && value.trim().toLowerCase() === "clothing"
+    );
   };
   // Replace the useEffect
   useEffect(() => {
@@ -68,8 +70,7 @@ const MenCollectionScreen = ({ navigation }: any) => {
             const d = doc.data();
             return {
               id: doc.id,
-              sellerId:
-                d.sellerId == null ? "" : String(d.sellerId),
+              sellerId: d.sellerId == null ? "" : String(d.sellerId),
               title: d.title ?? d.name ?? "",
               rating: Number(d.rating) || 0,
               reviews: Number(d.reviews) || 0,
@@ -81,8 +82,7 @@ const MenCollectionScreen = ({ navigation }: any) => {
                 ? d.colors.filter((v: unknown) => typeof v === "string")
                 : [],
               hasSale: Boolean(d.hasSale),
-              description:
-                d.description == null ? "" : String(d.description),
+              description: d.description == null ? "" : String(d.description),
               category: d.category ?? "",
               subcategory: d.subcategory ?? d.category ?? "",
               gender:
@@ -138,10 +138,14 @@ const MenCollectionScreen = ({ navigation }: any) => {
       <ScrollView>
         <Pressable style={styles.backRow} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={16} color={theme.textSecondary} />
-          <Text style={[styles.backText, { color: theme.textSecondary }]}>Back to Home</Text>
+          <Text style={[styles.backText, { color: theme.textSecondary }]}>
+            Back to Home
+          </Text>
         </Pressable>
 
-        <Text style={[styles.title, { color: theme.text }]}>Men Collection</Text>
+        <Text style={[styles.title, { color: theme.text }]}>
+          Men Collection
+        </Text>
 
         <View style={styles.filterRow}>
           <FilterPill
@@ -188,7 +192,12 @@ const MenCollectionScreen = ({ navigation }: any) => {
         )}
       </ScrollView>
 
-      <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View
+        style={[
+          styles.bottomBar,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
         <Pressable
           style={styles.bottomButton}
           onPress={() => setShowSort(true)}
@@ -207,7 +216,9 @@ const MenCollectionScreen = ({ navigation }: any) => {
       {showSort && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Sort By</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              Sort By
+            </Text>
             {["Price: Low to High", "Price: High to Low", "Highest Rated"].map(
               (option) => (
                 <Pressable
@@ -232,7 +243,9 @@ const MenCollectionScreen = ({ navigation }: any) => {
       {showFilter && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Filter</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              Filter
+            </Text>
             {["Fast Delivery", "Highly Rated"].map((filter) => (
               <Pressable
                 key={filter}

@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
-  useWindowDimensions,
-  StatusBar,
-  Animated,
-} from 'react-native';
+    Animated,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    useWindowDimensions,
+    View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
@@ -20,7 +20,10 @@ import {
 interface Props {
   orderNumber?: string;
   navigation?: {
-    reset: (state: { index: number; routes: Array<{ name: string; params?: object }> }) => void;
+    reset: (state: {
+      index: number;
+      routes: Array<{ name: string; params?: object }>;
+    }) => void;
   };
   route?: {
     params?: {
@@ -34,10 +37,15 @@ interface Props {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-export default function OrderConfirmedScreen({ orderNumber, navigation, route }: Props) {
-  const resolvedOrderNumber = route?.params?.orderNumber ?? orderNumber ?? 'ORD-7782-XJ';
+export default function OrderConfirmedScreen({
+  orderNumber,
+  navigation,
+  route,
+}: Props) {
+  const resolvedOrderNumber =
+    route?.params?.orderNumber ?? orderNumber ?? "ORD-7782-XJ";
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = colorScheme === "dark";
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
@@ -62,24 +70,24 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
 
   const handleContinueShopping = () => {
     // Navigates to Home and clears the stack — mirrors Flutter's pushAndRemoveUntil
-    navigation?.reset({ index: 0, routes: [{ name: 'Home' }] });
+    navigation?.reset({ index: 0, routes: [{ name: "Home" }] });
   };
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#121212' : '#F8FAFC'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#121212" : "#F8FAFC"}
       />
 
       {/* ── Back button (top-left) ── */}
       <View
-        style={[
-          styles.backButtonWrapper,
-          { left: sw(15.99), top: sh(20) },
-        ]}
+        style={[styles.backButtonWrapper, { left: sw(15.99), top: sh(20) }]}
       >
         <TouchableOpacity
           onPress={handleContinueShopping}
@@ -92,8 +100,8 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
               styles.backArrow,
               {
                 fontSize: sw(16),
-                color: isDark ? '#9CA3AF' : '#6A7282',
-                transform: [{ rotate: '-90deg' }],
+                color: isDark ? "#9CA3AF" : "#6A7282",
+                transform: [{ rotate: "-90deg" }],
               },
             ]}
           >
@@ -136,7 +144,7 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
               },
             ]}
           >
-            <Text style={{ fontSize: sw(36), color: '#00A63E' }}>✓</Text>
+            <Text style={{ fontSize: sw(36), color: "#00A63E" }}>✓</Text>
           </View>
         </View>
 
@@ -147,14 +155,18 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
           style={{
             width: sw(334.13),
             height: sh(39.99),
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
           <Text
             style={[
               styles.confirmedTitle,
-              { fontSize: sw(36), color: isDark ? '#F9FAFB' : '#111827', textAlign: 'center' },
+              {
+                fontSize: sw(36),
+                color: isDark ? "#F9FAFB" : "#111827",
+                textAlign: "center",
+              },
             ]}
           >
             Order Confirmed!
@@ -164,21 +176,29 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
         <View style={{ height: sh(20) }} />
 
         {/* Description paragraph */}
-        <View style={{ width: sw(343), alignItems: 'center' }}>
+        <View style={{ width: sw(343), alignItems: "center" }}>
           <Text
             style={[
               styles.descText,
-              { fontSize: sw(18), color: isDark ? '#9CA3AF' : '#6A7282', textAlign: 'center' },
+              {
+                fontSize: sw(18),
+                color: isDark ? "#9CA3AF" : "#6A7282",
+                textAlign: "center",
+              },
             ]}
           >
             Thank you for your purchase. Your order
           </Text>
 
-          <View style={{ height: sh(28), justifyContent: 'center' }}>
+          <View style={{ height: sh(28), justifyContent: "center" }}>
             <Text
               style={[
                 styles.orderNumberText,
-                { fontSize: sw(18), color: isDark ? '#F9FAFB' : '#111827', textAlign: 'center' },
+                {
+                  fontSize: sw(18),
+                  color: isDark ? "#F9FAFB" : "#111827",
+                  textAlign: "center",
+                },
               ]}
             >
               {resolvedOrderNumber}
@@ -188,7 +208,11 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
           <Text
             style={[
               styles.descText,
-              { fontSize: sw(18), color: isDark ? '#9CA3AF' : '#6A7282', textAlign: 'center' },
+              {
+                fontSize: sw(18),
+                color: isDark ? "#9CA3AF" : "#6A7282",
+                textAlign: "center",
+              },
             ]}
           >
             has been received and is being processed.
@@ -206,7 +230,7 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
               paddingHorizontal: sw(40),
               paddingVertical: sh(24),
               borderRadius: 1000,
-              backgroundColor: isDark ? '#F9FAFB' : '#111827',
+              backgroundColor: isDark ? "#F9FAFB" : "#111827",
             },
           ]}
           activeOpacity={0.85}
@@ -214,7 +238,7 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
           <Text
             style={[
               styles.ctaText,
-              { fontSize: sw(18), color: isDark ? '#111827' : '#FFFFFF' },
+              { fontSize: sw(18), color: isDark ? "#111827" : "#FFFFFF" },
             ]}
           >
             Continue Shopping
@@ -235,18 +259,18 @@ export default function OrderConfirmedScreen({ orderNumber, navigation, route }:
               bottom: sh(30),
               left: (screenWidth - sw(408)) / 2,
               borderRadius: 8,
-              backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-              borderColor: isDark ? '#2A2A2A' : '#EDEDED',
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#2A2A2A" : "#EDEDED",
               opacity: toastOpacity,
             },
           ]}
         >
-          <Text style={{ fontSize: sw(18), color: '#171717' }}>✅</Text>
+          <Text style={{ fontSize: sw(18), color: "#171717" }}>✅</Text>
           <View style={{ width: sw(9) }} />
           <Text
             style={[
               styles.toastText,
-              { fontSize: sw(13), color: isDark ? '#F9FAFB' : '#171717' },
+              { fontSize: sw(13), color: isDark ? "#F9FAFB" : "#171717" },
             ]}
           >
             Order placed successfully!
@@ -265,80 +289,80 @@ const styles = StyleSheet.create({
   },
   // Back button
   backButtonWrapper: {
-    position: 'absolute',
+    position: "absolute",
     zIndex: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   backArrow: {
-    fontWeight: '400',
-    display: 'flex',
+    fontWeight: "400",
+    display: "flex",
   },
   // Main content — absolutely positioned to match Flutter's Positioned
   mainContent: {
-    position: 'absolute',
-    alignItems: 'center',
+    position: "absolute",
+    alignItems: "center",
   },
   // Success icon
   successOuter: {
-    backgroundColor: '#F0FDF4',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#F0FDF4",
+    alignItems: "center",
+    justifyContent: "center",
   },
   successInner: {
-    borderColor: '#00A63E',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: "#00A63E",
+    alignItems: "center",
+    justifyContent: "center",
   },
   // Text
   confirmedTitle: {
-    fontFamily: 'Times New Roman',
-    fontWeight: '700',
+    fontFamily: "Times New Roman",
+    fontWeight: "700",
     lineHeight: 40,
-    textAlign: 'center',
+    textAlign: "center",
   },
   descText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 28,
-    textAlign: 'center',
+    textAlign: "center",
   },
   orderNumberText: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
+    fontFamily: "Arial",
+    fontWeight: "700",
     lineHeight: 28,
-    textAlign: 'center',
+    textAlign: "center",
   },
   // CTA button
   ctaButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   ctaText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 28,
-    textAlign: 'center',
+    textAlign: "center",
   },
   // Toast
   toast: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
     borderWidth: 1.1,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
   toastText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 20,
   },
 });

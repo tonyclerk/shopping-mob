@@ -2,14 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FilterPill } from "../components/FilterPill";
 import { ProductCard } from "../components/ProductCard";
@@ -73,8 +73,7 @@ const AccessoriesCollectionScreen = ({ navigation }: any) => {
 
             return {
               id: doc.id,
-              sellerId:
-                d.sellerId == null ? "" : String(d.sellerId),
+              sellerId: d.sellerId == null ? "" : String(d.sellerId),
               title: d.title ?? d.name ?? "",
               rating: Number(d.rating) || 0,
               reviews: Number(d.reviews) || 0,
@@ -86,8 +85,7 @@ const AccessoriesCollectionScreen = ({ navigation }: any) => {
                 ? d.colors.filter((value: unknown) => typeof value === "string")
                 : [],
               hasSale: Boolean(d.hasSale),
-              description:
-                d.description == null ? "" : String(d.description),
+              description: d.description == null ? "" : String(d.description),
               category: d.category ?? "",
               subcategory: d.subcategory ?? d.category ?? "",
               gender:

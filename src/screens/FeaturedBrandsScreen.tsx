@@ -1,17 +1,21 @@
-import React, { useState, useRef } from 'react';
+import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import { useNavigation } from "@react-navigation/native";
+import React, { useEffect, useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  FlatList,
+  Image,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  FlatList,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-  Platform,
-} from 'react-native';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
+import { db } from "../services/firebase";
 
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
@@ -19,6 +23,7 @@ import {
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Product {
+  id: string;
   name: string;
   brand: string;
   price: number;
@@ -27,11 +32,13 @@ interface Product {
   reviews: number;
   image: string;
   onSale: boolean;
+  category?: string;
+  gender?: string;
 }
 
 interface Category {
   name: string;
-  image: string;
+  image: any;
 }
 
 interface Props {
@@ -40,64 +47,270 @@ interface Props {
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
-const GENDER_FILTERS = ['Women', 'Men', 'Children'] as const;
+const GENDER_FILTERS = ["Women", "Men", "Children"] as const;
 type Gender = (typeof GENDER_FILTERS)[number];
 
 const CATEGORIES: Category[] = [
-  { name: 'All', image: 'all_category.jpg' },
-  { name: 'Shirts', image: 'shirts_category.jpg' },
-  { name: 'Pants', image: 'pants_category.jpg' },
-  { name: 'T-Shirts', image: 'tshirts_category.jpg' },
-  { name: 'Jackets', image: 'jackets_category.jpg' },
-  { name: 'Dresses', image: 'dresses_category.jpg' },
-  { name: 'Skirts', image: 'skirts_category.jpg' },
-  { name: 'Sweaters', image: 'sweaters_category.jpg' },
-  { name: 'Coats', image: 'coats_category.jpg' },
+  {
+    name: "All",
+    image: {
+      uri: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=200",
+    },
+  },
+  {
+    name: "Shirts",
+    image: {
+      uri: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=200",
+    },
+  },
+  {
+    name: "Pants",
+    image: {
+      uri: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=200",
+    },
+  },
+  {
+    name: "T-Shirts",
+    image: {
+      uri: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=200",
+    },
+  },
+  {
+    name: "Jackets",
+    image: {
+      uri: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=200",
+    },
+  },
+  {
+    name: "Dresses",
+    image: {
+      uri: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=200",
+    },
+  },
+  {
+    name: "Skirts",
+    image: {
+      uri: "https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?w=200",
+    },
+  },
+  {
+    name: "Sweaters",
+    image: {
+      uri: "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=200",
+    },
+  },
+  {
+    name: "Coats",
+    image: {
+      uri: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=200",
+    },
+  },
 ];
 
-const PRODUCTS: Product[] = [
-  { name: 'Gucci Modern Shirt', brand: 'Gucci', price: 166, originalPrice: 185, rating: 5.0, reviews: 124, image: 'gucci_modern_shirt.jpg', onSale: true },
-  { name: 'Prada Vintage Shirt', brand: 'Prada', price: 331, originalPrice: null, rating: 4.5, reviews: 124, image: 'prada_vintage_shirt.jpg', onSale: false },
-  { name: 'Prada Vintage Shirt', brand: 'Prada', price: 79, originalPrice: 473, rating: 4.6, reviews: 124, image: 'prada_vintage_shirt_2.jpg', onSale: true },
-  { name: 'Dior Modern Shirt', brand: 'Dior', price: 89, originalPrice: 305, rating: 4.8, reviews: 124, image: 'dior_modern_shirt.jpg', onSale: true },
-  { name: 'Burberry Classic Shirt', brand: 'Burberry', price: 91, originalPrice: 476, rating: 4.4, reviews: 124, image: 'burberry_classic_shirt.jpg', onSale: true },
-  { name: 'Armani Classic Shirt', brand: 'Armani', price: 243, originalPrice: null, rating: 4.4, reviews: 124, image: 'armani_classic_shirt.jpg', onSale: false },
-  { name: 'Armani Classic Shirt', brand: 'Armani', price: 161, originalPrice: 453, rating: 4.5, reviews: 124, image: 'armani_classic_shirt_2.jpg', onSale: true },
-  { name: 'Chanel Luxury Shirt', brand: 'Chanel', price: 347, originalPrice: null, rating: 4.4, reviews: 124, image: 'chanel_luxury_shirt.jpg', onSale: false },
-  { name: 'Gucci Casual Shirt', brand: 'Gucci', price: 258, originalPrice: 136, rating: 4.9, reviews: 124, image: 'gucci_casual_shirt.jpg', onSale: true },
-  { name: 'Prada Designer Shirt', brand: 'Prada', price: 354, originalPrice: null, rating: 4.6, reviews: 124, image: 'prada_designer_shirt.jpg', onSale: false },
-  { name: 'Chanel Classic Shirt', brand: 'Chanel', price: 242, originalPrice: null, rating: 4.8, reviews: 124, image: 'chanel_classic_shirt.jpg', onSale: false },
-  { name: 'Dior Elegant Shirt', brand: 'Dior', price: 286, originalPrice: null, rating: 4.5, reviews: 124, image: 'dior_elegant_shirt.jpg', onSale: false },
-];
+// const PRODUCTS: Product[] = [
+//   {
+//     name: "Gucci Modern Shirt",
+//     brand: "Gucci",
+//     price: 166,
+//     originalPrice: 185,
+//     rating: 5.0,
+//     reviews: 124,
+//     image: "gucci_modern_shirt.jpg",
+//     onSale: true,
+//   },
+//   {
+//     name: "Prada Vintage Shirt",
+//     brand: "Prada",
+//     price: 331,
+//     originalPrice: null,
+//     rating: 4.5,
+//     reviews: 124,
+//     image: "prada_vintage_shirt.jpg",
+//     onSale: false,
+//   },
+//   {
+//     name: "Prada Vintage Shirt",
+//     brand: "Prada",
+//     price: 79,
+//     originalPrice: 473,
+//     rating: 4.6,
+//     reviews: 124,
+//     image: "prada_vintage_shirt_2.jpg",
+//     onSale: true,
+//   },
+//   {
+//     name: "Dior Modern Shirt",
+//     brand: "Dior",
+//     price: 89,
+//     originalPrice: 305,
+//     rating: 4.8,
+//     reviews: 124,
+//     image: "dior_modern_shirt.jpg",
+//     onSale: true,
+//   },
+//   {
+//     name: "Burberry Classic Shirt",
+//     brand: "Burberry",
+//     price: 91,
+//     originalPrice: 476,
+//     rating: 4.4,
+//     reviews: 124,
+//     image: "burberry_classic_shirt.jpg",
+//     onSale: true,
+//   },
+//   {
+//     name: "Armani Classic Shirt",
+//     brand: "Armani",
+//     price: 243,
+//     originalPrice: null,
+//     rating: 4.4,
+//     reviews: 124,
+//     image: "armani_classic_shirt.jpg",
+//     onSale: false,
+//   },
+//   {
+//     name: "Armani Classic Shirt",
+//     brand: "Armani",
+//     price: 161,
+//     originalPrice: 453,
+//     rating: 4.5,
+//     reviews: 124,
+//     image: "armani_classic_shirt_2.jpg",
+//     onSale: true,
+//   },
+//   {
+//     name: "Chanel Luxury Shirt",
+//     brand: "Chanel",
+//     price: 347,
+//     originalPrice: null,
+//     rating: 4.4,
+//     reviews: 124,
+//     image: "chanel_luxury_shirt.jpg",
+//     onSale: false,
+//   },
+//   {
+//     name: "Gucci Casual Shirt",
+//     brand: "Gucci",
+//     price: 258,
+//     originalPrice: 136,
+//     rating: 4.9,
+//     reviews: 124,
+//     image: "gucci_casual_shirt.jpg",
+//     onSale: true,
+//   },
+//   {
+//     name: "Prada Designer Shirt",
+//     brand: "Prada",
+//     price: 354,
+//     originalPrice: null,
+//     rating: 4.6,
+//     reviews: 124,
+//     image: "prada_designer_shirt.jpg",
+//     onSale: false,
+//   },
+//   {
+//     name: "Chanel Classic Shirt",
+//     brand: "Chanel",
+//     price: 242,
+//     originalPrice: null,
+//     rating: 4.8,
+//     reviews: 124,
+//     image: "chanel_classic_shirt.jpg",
+//     onSale: false,
+//   },
+//   {
+//     name: "Dior Elegant Shirt",
+//     brand: "Dior",
+//     price: 286,
+//     originalPrice: null,
+//     rating: 4.5,
+//     reviews: 124,
+//     image: "dior_elegant_shirt.jpg",
+//     onSale: false,
+//   },
+// ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const navigation = useNavigation<any>();
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
-  const [selectedGender, setSelectedGender] = useState<Gender>('Women');
-  const [selectedCategory, setSelectedCategory] = useState('Shirts');
+  const [selectedGender, setSelectedGender] = useState<Gender>("Women");
+  const [selectedCategory, setSelectedCategory] = useState("Shirts");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
   // The header height (approx) to push scroll content below it
   // Matches Flutter's top: 280 padding on the scroll content
   const HEADER_HEIGHT = sh(280);
 
+  const filteredProducts = products.filter((p) => {
+    const categoryMatch =
+      selectedCategory === "All" ||
+      p.category?.toLowerCase() === selectedCategory.toLowerCase();
+    const genderMatch =
+      p.gender?.toLowerCase() === selectedGender.toLowerCase() ||
+      p.gender?.toLowerCase() === "unisex";
+    return categoryMatch && genderMatch;
+  });
+
   // Pair products into rows of 2 for the grid
   const productRows: Product[][] = [];
-  for (let i = 0; i < PRODUCTS.length; i += 2) {
-    productRows.push(PRODUCTS.slice(i, i + 2));
+  for (let i = 0; i < filteredProducts.length; i += 2) {
+    productRows.push(filteredProducts.slice(i, i + 2));
   }
 
+  useEffect(() => {
+    const q = query(collection(db, "products"), orderBy("createdAt", "desc"));
+
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const data = snapshot.docs.map((doc) => {
+          const d = doc.data();
+          return {
+            id: doc.id,
+            name: d.title ?? d.name ?? "",
+            brand: d.brand ?? "",
+            price: Number(d.price) || 0,
+            originalPrice:
+              d.originalPrice != null && Number(d.originalPrice) > 0
+                ? Number(d.originalPrice)
+                : null,
+            rating: Number(d.rating) || 0,
+            reviews: Number(d.reviews) || 0,
+            image: d.image ?? "",
+            onSale:
+              d.originalPrice != null &&
+              Number(d.originalPrice) > Number(d.price),
+            category: d.category ?? "",
+            gender: d.gender ?? "",
+          };
+        });
+        setProducts(data);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Firestore error:", err.message);
+        setLoading(false);
+      },
+    );
+
+    return () => unsub();
+  }, []);
+
   return (
-    <View style={[styles.root, { backgroundColor: isDark ? '#121212' : '#FFFFFF' }]}>
+    <View
+      style={[styles.root, { backgroundColor: isDark ? "#121212" : "#FFFFFF" }]}
+    >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* ── Scrollable content sits behind the fixed header ── */}
@@ -113,7 +326,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
         <Text
           style={[
             styles.sectionTitle,
-            { fontSize: sw(24), color: isDark ? '#FFFFFF' : '#121212' },
+            { fontSize: sw(24), color: isDark ? "#FFFFFF" : "#121212" },
           ]}
         >
           Women&apos;s Shirts
@@ -124,7 +337,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
         <Text
           style={[
             styles.sectionSubtitle,
-            { fontSize: sw(14), color: isDark ? '#D1D5DB' : '#6A7282' },
+            { fontSize: sw(14), color: isDark ? "#D1D5DB" : "#6A7282" },
           ]}
         >
           Discover our premium collection of shirts from top
@@ -133,27 +346,46 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
         <View style={{ height: sh(12) }} />
 
         {/* ── Products grid (2 columns) ── */}
-        {productRows.map((row, rowIndex) => (
-          <View key={rowIndex}>
-            <View style={styles.gridRow}>
-              {row.map((product, colIndex) => (
-                <ProductCard
-                  key={`${rowIndex}-${colIndex}`}
-                  product={product}
-                  sw={sw}
-                  sh={sh}
-                  isDark={isDark}
-                  screenWidth={screenWidth}
-                />
-              ))}
-              {/* Fill empty slot if odd number of products */}
-              {row.length < 2 && <View style={{ flex: 1, marginLeft: sw(20) }} />}
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color="#D4AF37"
+            style={{ marginTop: 40 }}
+          />
+        ) : productRows.length === 0 ? (
+          <Text
+            style={{
+              color: isDark ? "#9CA3AF" : "#6A7282",
+              textAlign: "center",
+              marginTop: 40,
+            }}
+          >
+            No products found.
+          </Text>
+        ) : (
+          productRows.map((row, rowIndex) => (
+            <View key={rowIndex}>
+              <View style={styles.gridRow}>
+                {row.map((product, colIndex) => (
+                  <ProductCard
+                    key={`${rowIndex}-${colIndex}`}
+                    product={product}
+                    sw={sw}
+                    sh={sh}
+                    isDark={isDark}
+                    screenWidth={screenWidth}
+                  />
+                ))}
+                {row.length < 2 && (
+                  <View style={{ flex: 1, marginLeft: sw(20) }} />
+                )}
+              </View>
+              {rowIndex < productRows.length - 1 && (
+                <View style={{ height: sh(20) }} />
+              )}
             </View>
-            {rowIndex < productRows.length - 1 && (
-              <View style={{ height: sh(20) }} />
-            )}
-          </View>
-        ))}
+          ))
+        )}
       </ScrollView>
 
       {/* ── Fixed overlay header ── */}
@@ -162,9 +394,9 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
           styles.headerWrapper,
           {
             backgroundColor: isDark
-              ? 'rgba(30,30,30,0.95)'
-              : 'rgba(255,255,255,0.95)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+              ? "rgba(30,30,30,0.95)"
+              : "rgba(255,255,255,0.95)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
           },
         ]}
         pointerEvents="box-none"
@@ -180,14 +412,23 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
           ]}
         >
           <TouchableOpacity
-            onPress={() => { /* navigation.goBack() */ }}
+            onPress={() => navigation.goBack()}
             style={[
               styles.backButton,
-              { width: sw(35.98), height: sw(35.98), borderRadius: sw(35.98) / 2 },
+              {
+                width: sw(35.98),
+                height: sw(35.98),
+                borderRadius: sw(35.98) / 2,
+              },
             ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={{ fontSize: sw(20), color: isDark ? '#FFFFFF' : '#121212' }}>
+            <Text
+              style={{
+                fontSize: sw(20),
+                color: isDark ? "#FFFFFF" : "#121212",
+              }}
+            >
               ←
             </Text>
           </TouchableOpacity>
@@ -197,7 +438,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
           <Text
             style={[
               styles.headerTitle,
-              { fontSize: sw(18), color: isDark ? '#F9FAFB' : '#101828' },
+              { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#101828" },
             ]}
           >
             Featured Brands
@@ -230,10 +471,12 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                       marginRight: sw(12),
                       borderRadius: 1000,
                       backgroundColor: isSelected
-                        ? '#D4AF37'
-                        : isDark ? '#2A2A2A' : '#FFFFFF',
+                        ? "#D4AF37"
+                        : isDark
+                          ? "#2A2A2A"
+                          : "#FFFFFF",
                       borderWidth: isSelected ? 0 : 1.1,
-                      borderColor: isDark ? '#404040' : '#E5E7EB',
+                      borderColor: isDark ? "#404040" : "#E5E7EB",
                     },
                   ]}
                   activeOpacity={0.75}
@@ -244,8 +487,10 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                       {
                         fontSize: sw(12),
                         color: isSelected
-                          ? '#FFFFFF'
-                          : isDark ? '#D1D5DB' : '#4A5565',
+                          ? "#FFFFFF"
+                          : isDark
+                            ? "#D1D5DB"
+                            : "#4A5565",
                       },
                     ]}
                   >
@@ -283,12 +528,12 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                         width: sw(63.98),
                         height: sw(70.98),
                         borderRadius: sw(63.98) / 2,
-                        backgroundColor: isDark ? '#2A2A2A' : '#F3F4F6',
+                        backgroundColor: isDark ? "#2A2A2A" : "#F3F4F6",
                         // Gold ring when selected
                         borderWidth: isSelected ? 3 : 0,
-                        borderColor: isSelected ? '#D4AF37' : 'transparent',
+                        borderColor: isSelected ? "#D4AF37" : "transparent",
                         // White gap between image and gold ring
-                        shadowColor: isSelected ? '#D4AF37' : 'transparent',
+                        shadowColor: isSelected ? "#D4AF37" : "transparent",
                         shadowOpacity: isSelected ? 1 : 0,
                         shadowRadius: 0,
                         shadowOffset: { width: 0, height: 0 },
@@ -297,18 +542,24 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                     ]}
                   >
                     {/* Category icon */}
-                    <Text
+                    <Image
+                      source={cat.image}
                       style={{
-                        fontSize: sw(24),
-                        color: isDark ? '#D1D5DB' : '#99A1AF',
+                        width: "100%",
+                        height: "100%",
+                        borderRadius: sw(63.98) / 2,
                       }}
-                    >
-                      👗
-                    </Text>
+                      resizeMode="cover"
+                    />
 
                     {/* Dark overlay + gold check when selected */}
                     {isSelected && (
-                      <View style={[StyleSheet.absoluteFillObject, styles.categoryOverlay]}>
+                      <View
+                        style={[
+                          StyleSheet.absoluteFillObject,
+                          styles.categoryOverlay,
+                        ]}
+                      >
                         <View
                           style={[
                             styles.categoryCheck,
@@ -322,8 +573,8 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                           <Text
                             style={{
                               fontSize: sw(10),
-                              color: '#FFFFFF',
-                              fontWeight: '700',
+                              color: "#FFFFFF",
+                              fontWeight: "700",
                             }}
                           >
                             ✓
@@ -341,8 +592,10 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                       {
                         fontSize: sw(12),
                         color: isSelected
-                          ? '#D4AF37'
-                          : isDark ? '#D1D5DB' : '#4A5565',
+                          ? "#D4AF37"
+                          : isDark
+                            ? "#D1D5DB"
+                            : "#4A5565",
                       },
                     ]}
                     numberOfLines={1}
@@ -369,7 +622,13 @@ interface ProductCardProps {
   screenWidth: number;
 }
 
-function ProductCard({ product, sw, sh, isDark, screenWidth }: ProductCardProps) {
+function ProductCard({
+  product,
+  sw,
+  sh,
+  isDark,
+  screenWidth,
+}: ProductCardProps) {
   // Aspect ratio from Flutter: 192.09 / 256.11 ≈ 0.75
   const imageWidth = (screenWidth - sw(15.99) * 2 - sw(20)) / 2;
   const imageHeight = imageWidth * (256.11 / 192.09);
@@ -382,26 +641,39 @@ function ProductCard({ product, sw, sh, isDark, screenWidth }: ProductCardProps)
           flex: 1,
           borderRadius: sw(16),
           padding: sw(1.1),
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+          borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
         },
       ]}
     >
       {/* Image area */}
-      <View style={{ position: 'relative' }}>
-        <View
-          style={[
-            styles.productImagePlaceholder,
-            {
-              height: imageHeight,
-              backgroundColor: isDark ? '#2A2A2A' : '#F3F4F6',
-            },
-          ]}
-        >
-          <Text style={{ fontSize: sw(48), color: isDark ? '#404040' : '#E5E7EB' }}>
-            👗
-          </Text>
-        </View>
+      <View style={{ position: "relative" }}>
+        {product.image ? (
+          <Image
+            source={{ uri: product.image }}
+            style={[styles.productImagePlaceholder, { height: imageHeight }]}
+            resizeMode="cover"
+          />
+        ) : (
+          <View
+            style={[
+              styles.productImagePlaceholder,
+              {
+                height: imageHeight,
+                backgroundColor: isDark ? "#2A2A2A" : "#F3F4F6",
+              },
+            ]}
+          >
+            <Text
+              style={{
+                fontSize: sw(48),
+                color: isDark ? "#404040" : "#E5E7EB",
+              }}
+            >
+              👗
+            </Text>
+          </View>
+        )}
 
         {/* SALE badge */}
         {product.onSale && (
@@ -429,7 +701,7 @@ function ProductCard({ product, sw, sh, isDark, screenWidth }: ProductCardProps)
         <Text
           style={[
             styles.productName,
-            { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#121212' },
+            { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#121212" },
           ]}
           numberOfLines={1}
         >
@@ -445,7 +717,7 @@ function ProductCard({ product, sw, sh, isDark, screenWidth }: ProductCardProps)
           <Text
             style={[
               styles.ratingText,
-              { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#364153' },
+              { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#364153" },
             ]}
           >
             {product.rating}
@@ -463,7 +735,7 @@ function ProductCard({ product, sw, sh, isDark, screenWidth }: ProductCardProps)
           <Text
             style={[
               styles.price,
-              { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#121212' },
+              { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#121212" },
             ]}
           >
             ${product.price}
@@ -490,7 +762,7 @@ const styles = StyleSheet.create({
   },
   // Header
   headerWrapper: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     right: 0,
@@ -498,125 +770,125 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
-    fontFamily: 'Outfit',
-    fontWeight: '700',
+    fontFamily: "Outfit",
+    fontWeight: "700",
   },
   filtersContainer: {},
   genderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   genderPill: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   genderPillText: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
+    fontFamily: "Arial",
+    fontWeight: "700",
   },
   categoryItem: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   categoryCircle: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   categoryOverlay: {
-    backgroundColor: 'rgba(0,0,0,0.2)',
+    backgroundColor: "rgba(0,0,0,0.2)",
     borderRadius: 9999,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   categoryCheck: {
-    backgroundColor: '#D4AF37',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#D4AF37",
+    alignItems: "center",
+    justifyContent: "center",
   },
   categoryLabel: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
-    textAlign: 'center',
+    fontFamily: "Arial",
+    fontWeight: "400",
+    textAlign: "center",
   },
   // Content
   sectionTitle: {
-    fontFamily: 'Times New Roman',
-    fontWeight: '700',
+    fontFamily: "Times New Roman",
+    fontWeight: "700",
     lineHeight: 32,
   },
   sectionSubtitle: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
     lineHeight: 20,
   },
   gridRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 20,
   },
   // Product card
   productCard: {
     borderWidth: 1.1,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   productImagePlaceholder: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
   },
   saleBadge: {
-    position: 'absolute',
-    backgroundColor: '#D4AF37',
+    position: "absolute",
+    backgroundColor: "#D4AF37",
     // Gradient fallback — use react-native-linear-gradient for full fidelity
   },
   saleBadgeText: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
-    color: '#000000',
+    fontFamily: "Arial",
+    fontWeight: "700",
+    color: "#000000",
     lineHeight: 16,
   },
   productName: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
+    fontFamily: "Arial",
+    fontWeight: "700",
     lineHeight: 20,
   },
   ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   star: {
-    color: '#F0B100',
+    color: "#F0B100",
   },
   ratingText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
+    fontFamily: "Arial",
+    fontWeight: "400",
   },
   reviewsText: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
-    color: '#99A1AF',
+    fontFamily: "Arial",
+    fontWeight: "400",
+    color: "#99A1AF",
   },
   priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   price: {
-    fontFamily: 'Arial',
-    fontWeight: '700',
+    fontFamily: "Arial",
+    fontWeight: "700",
     lineHeight: 28,
   },
   originalPrice: {
-    fontFamily: 'Arial',
-    fontWeight: '400',
-    color: '#99A1AF',
-    textDecorationLine: 'line-through',
+    fontFamily: "Arial",
+    fontWeight: "400",
+    color: "#99A1AF",
+    textDecorationLine: "line-through",
     lineHeight: 20,
   },
 });

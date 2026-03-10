@@ -1,22 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
+import { useNavigation } from "@react-navigation/native";
 import {
-  View,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-} from 'react-native';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type FilterType = 'all' | 'unread';
+type FilterType = "all" | "unread";
 
 interface Notification {
   id: number;
@@ -25,10 +26,10 @@ interface Notification {
   time: string;
   isRead: boolean;
   type: string;
-  emoji: string;       // replaces IconData
+  emoji: string; // replaces IconData
   iconBg: string;
   iconColor: string;
-  hasImage: boolean;   // replaces nullable image string
+  hasImage: boolean; // replaces nullable image string
   actionLabel: string | null;
 }
 
@@ -40,92 +41,94 @@ interface Notification {
 const NOTIFICATIONS: Notification[] = [
   {
     id: 1,
-    title: 'Order Delivered',
-    message: 'Your Velvet Evening Dress has been delivered successfully.',
-    time: '2 hours ago',
+    title: "Order Delivered",
+    message: "Your Velvet Evening Dress has been delivered successfully.",
+    time: "2 hours ago",
     isRead: false,
-    type: 'order',
-    emoji: '🚚',
-    iconBg: '#DBEAFE',
-    iconColor: '#155DFC',
+    type: "order",
+    emoji: "🚚",
+    iconBg: "#DBEAFE",
+    iconColor: "#155DFC",
     hasImage: true,
-    actionLabel: 'Rate Now',
+    actionLabel: "Rate Now",
   },
   {
     id: 2,
-    title: 'Flash Sale Alert! 🔥',
-    message: 'Get up to 60% off on Designer Handbags. Limited time only!',
-    time: '4 hours ago',
+    title: "Flash Sale Alert! 🔥",
+    message: "Get up to 60% off on Designer Handbags. Limited time only!",
+    time: "4 hours ago",
     isRead: false,
-    type: 'promotion',
-    emoji: '🏷️',
-    iconBg: 'rgba(212,175,55,0.2)',
-    iconColor: '#D4AF37',
+    type: "promotion",
+    emoji: "🏷️",
+    iconBg: "rgba(212,175,55,0.2)",
+    iconColor: "#D4AF37",
     hasImage: true,
-    actionLabel: 'Shop Now',
+    actionLabel: "Shop Now",
   },
   {
     id: 3,
-    title: 'Order Shipped',
-    message: 'Your Leather Crossbody Bag is on the way. Expected delivery: Tomorrow',
-    time: '1 day ago',
+    title: "Order Shipped",
+    message:
+      "Your Leather Crossbody Bag is on the way. Expected delivery: Tomorrow",
+    time: "1 day ago",
     isRead: true,
-    type: 'order',
-    emoji: '🚚',
-    iconBg: '#DBEAFE',
-    iconColor: '#155DFC',
+    type: "order",
+    emoji: "🚚",
+    iconBg: "#DBEAFE",
+    iconColor: "#155DFC",
     hasImage: true,
-    actionLabel: 'Track Order',
+    actionLabel: "Track Order",
   },
   {
     id: 4,
-    title: 'Item Back in Stock',
-    message: 'Good news! The Gold Plated Necklace you liked is back in stock.',
-    time: '2 days ago',
+    title: "Item Back in Stock",
+    message: "Good news! The Gold Plated Necklace you liked is back in stock.",
+    time: "2 days ago",
     isRead: true,
-    type: 'stock',
-    emoji: '❤️',
-    iconBg: '#FFE2E2',
-    iconColor: '#E7000B',
+    type: "stock",
+    emoji: "❤️",
+    iconBg: "#FFE2E2",
+    iconColor: "#E7000B",
     hasImage: true,
-    actionLabel: 'View Item',
+    actionLabel: "View Item",
   },
   {
     id: 5,
-    title: 'Exclusive Offer for You',
-    message: 'Enjoy 25% off on your next purchase. Use code: LUXE25',
-    time: '3 days ago',
+    title: "Exclusive Offer for You",
+    message: "Enjoy 25% off on your next purchase. Use code: LUXE25",
+    time: "3 days ago",
     isRead: true,
-    type: 'offer',
-    emoji: '🏷️',
-    iconBg: 'rgba(212,175,55,0.2)',
-    iconColor: '#D4AF37',
+    type: "offer",
+    emoji: "🏷️",
+    iconBg: "rgba(212,175,55,0.2)",
+    iconColor: "#D4AF37",
     hasImage: false,
-    actionLabel: 'Copy Code',
+    actionLabel: "Copy Code",
   },
   {
     id: 6,
-    title: 'Review Reminder',
-    message: 'How was your Classic Aviators? Share your thoughts!',
-    time: '4 days ago',
+    title: "Review Reminder",
+    message: "How was your Classic Aviators? Share your thoughts!",
+    time: "4 days ago",
     isRead: true,
-    type: 'review',
-    emoji: '⭐',
-    iconBg: '#FEF9C2',
-    iconColor: '#D08700',
+    type: "review",
+    emoji: "⭐",
+    iconBg: "#FEF9C2",
+    iconColor: "#D08700",
     hasImage: true,
-    actionLabel: 'Write Review',
+    actionLabel: "Write Review",
   },
   {
     id: 7,
-    title: 'Welcome to LuxeWear!',
-    message: 'Discover premium fashion from top brands. Explore our collection.',
-    time: '1 week ago',
+    title: "Welcome to LuxeWear!",
+    message:
+      "Discover premium fashion from top brands. Explore our collection.",
+    time: "1 week ago",
     isRead: true,
-    type: 'welcome',
-    emoji: '👋',
-    iconBg: '#F3F4F6',
-    iconColor: '#4A5565',
+    type: "welcome",
+    emoji: "👋",
+    iconBg: "#F3F4F6",
+    iconColor: "#4A5565",
     hasImage: false,
     actionLabel: null,
   },
@@ -134,20 +137,21 @@ const NOTIFICATIONS: Notification[] = [
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function NotificationsListScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const navigation = useNavigation<any>();
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
-  const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
-  const [notifications, setNotifications] = useState<Notification[]>(NOTIFICATIONS);
+  const [selectedFilter, setSelectedFilter] = useState<FilterType>("all");
+  const [notifications, setNotifications] =
+    useState<Notification[]>(NOTIFICATIONS);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const filteredNotifications =
-    selectedFilter === 'unread'
+    selectedFilter === "unread"
       ? notifications.filter((n) => !n.isRead)
       : notifications;
 
@@ -156,10 +160,12 @@ export function NotificationsListScreen() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}>
+    <View
+      style={[styles.root, { backgroundColor: isDark ? "#121212" : "#F8FAFC" }]}
+    >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* ── Gold decorative blur circle (background) ── */}
@@ -182,8 +188,10 @@ export function NotificationsListScreen() {
         style={[
           styles.headerContainer,
           {
-            backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+            backgroundColor: isDark
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
             paddingBottom: sh(1.1),
           },
         ]}
@@ -203,20 +211,25 @@ export function NotificationsListScreen() {
               {/* Back button + title */}
               <View style={styles.backAndTitle}>
                 <TouchableOpacity
-                  onPress={() => { /* navigation.goBack() */ }}
+                  onPress={() => navigation.goBack()}
                   style={[
                     styles.backButton,
                     {
                       width: sw(39.99),
                       height: sw(39.99),
                       borderRadius: sw(39.99) / 2,
-                      backgroundColor: isDark ? '#2A2A2A' : '#F3F4F6',
-                      borderColor: isDark ? '#404040' : '#E5E7EB',
+                      backgroundColor: isDark ? "#2A2A2A" : "#F3F4F6",
+                      borderColor: isDark ? "#404040" : "#E5E7EB",
                     },
                   ]}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={{ fontSize: sw(18), color: isDark ? '#FFFFFF' : '#4A5565' }}>
+                  <Text
+                    style={{
+                      fontSize: sw(18),
+                      color: isDark ? "#FFFFFF" : "#4A5565",
+                    }}
+                  >
                     ←
                   </Text>
                 </TouchableOpacity>
@@ -227,7 +240,10 @@ export function NotificationsListScreen() {
                   <Text
                     style={[
                       styles.screenTitle,
-                      { fontSize: sw(20), color: isDark ? '#FFFFFF' : '#101828' },
+                      {
+                        fontSize: sw(20),
+                        color: isDark ? "#FFFFFF" : "#101828",
+                      },
                     ]}
                   >
                     Notifications
@@ -235,7 +251,10 @@ export function NotificationsListScreen() {
                   <Text
                     style={[
                       styles.unreadSubtitle,
-                      { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#6A7282' },
+                      {
+                        fontSize: sw(12),
+                        color: isDark ? "#D1D5DB" : "#6A7282",
+                      },
                     ]}
                   >
                     {unreadCount} unread notifications
@@ -248,11 +267,15 @@ export function NotificationsListScreen() {
                 onPress={markAllAsRead}
                 style={[
                   styles.markReadButton,
-                  { paddingHorizontal: sw(10), paddingVertical: sh(6), borderRadius: sw(8) },
+                  {
+                    paddingHorizontal: sw(10),
+                    paddingVertical: sh(6),
+                    borderRadius: sw(8),
+                  },
                 ]}
                 activeOpacity={0.7}
               >
-                <Text style={{ fontSize: sw(14), color: '#D4AF37' }}>✓✓</Text>
+                <Text style={{ fontSize: sw(14), color: "#D4AF37" }}>✓✓</Text>
                 <View style={{ width: sw(6) }} />
                 <Text style={[styles.markReadText, { fontSize: sw(14) }]}>
                   Mark all read
@@ -267,8 +290,8 @@ export function NotificationsListScreen() {
               <FilterTab
                 filter="all"
                 label={`All (${notifications.length})`}
-                selected={selectedFilter === 'all'}
-                onPress={() => setSelectedFilter('all')}
+                selected={selectedFilter === "all"}
+                onPress={() => setSelectedFilter("all")}
                 sw={sw}
                 sh={sh}
                 isDark={isDark}
@@ -277,8 +300,8 @@ export function NotificationsListScreen() {
               <FilterTab
                 filter="unread"
                 label={`Unread (${unreadCount})`}
-                selected={selectedFilter === 'unread'}
-                onPress={() => setSelectedFilter('unread')}
+                selected={selectedFilter === "unread"}
+                onPress={() => setSelectedFilter("unread")}
                 sw={sw}
                 sh={sh}
                 isDark={isDark}
@@ -326,7 +349,14 @@ interface FilterTabProps {
   isDark: boolean;
 }
 
-function FilterTab({ label, selected, onPress, sw, sh, isDark }: FilterTabProps) {
+function FilterTab({
+  label,
+  selected,
+  onPress,
+  sw,
+  sh,
+  isDark,
+}: FilterTabProps) {
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -337,8 +367,12 @@ function FilterTab({ label, selected, onPress, sw, sh, isDark }: FilterTabProps)
           paddingVertical: sh(8),
           borderRadius: 1000,
           backgroundColor: selected
-            ? isDark ? '#FFFFFF' : '#101828'
-            : isDark ? '#2A2A2A' : '#F3F4F6',
+            ? isDark
+              ? "#FFFFFF"
+              : "#101828"
+            : isDark
+              ? "#2A2A2A"
+              : "#F3F4F6",
         },
       ]}
       activeOpacity={0.8}
@@ -349,8 +383,12 @@ function FilterTab({ label, selected, onPress, sw, sh, isDark }: FilterTabProps)
           {
             fontSize: sw(14),
             color: selected
-              ? isDark ? '#101828' : '#FFFFFF'
-              : isDark ? '#D1D5DB' : '#6A7282',
+              ? isDark
+                ? "#101828"
+                : "#FFFFFF"
+              : isDark
+                ? "#D1D5DB"
+                : "#6A7282",
           },
         ]}
       >
@@ -369,9 +407,23 @@ interface NotificationCardProps {
   isDark: boolean;
 }
 
-function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProps) {
-  const { isRead, hasImage, title, message, time, actionLabel, emoji, iconBg, iconColor } =
-    notification;
+function NotificationCard({
+  notification,
+  sw,
+  sh,
+  isDark,
+}: NotificationCardProps) {
+  const {
+    isRead,
+    hasImage,
+    title,
+    message,
+    time,
+    actionLabel,
+    emoji,
+    iconBg,
+    iconColor,
+  } = notification;
 
   return (
     <View
@@ -380,10 +432,12 @@ function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProp
         {
           padding: sw(17.09),
           borderRadius: sw(16),
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
+          backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
           borderColor: isRead
-            ? isDark ? '#2A2A2A' : '#F3F4F6'
-            : 'rgba(212,175,55,0.3)',
+            ? isDark
+              ? "#2A2A2A"
+              : "#F3F4F6"
+            : "rgba(212,175,55,0.3)",
         },
       ]}
     >
@@ -398,11 +452,7 @@ function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProp
             sh={sh}
           />
         ) : (
-          <IconOnlyBadge
-            emoji={emoji}
-            iconBg={iconBg}
-            sw={sw}
-          />
+          <IconOnlyBadge emoji={emoji} iconBg={iconBg} sw={sw} />
         )}
 
         <View style={{ width: sw(11.99) }} />
@@ -414,7 +464,7 @@ function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProp
             <Text
               style={[
                 styles.notifTitle,
-                { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#101828' },
+                { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#101828" },
               ]}
               numberOfLines={1}
             >
@@ -424,7 +474,11 @@ function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProp
               <View
                 style={[
                   styles.unreadDot,
-                  { width: sw(7.99), height: sw(7.99), borderRadius: sw(7.99) / 2 },
+                  {
+                    width: sw(7.99),
+                    height: sw(7.99),
+                    borderRadius: sw(7.99) / 2,
+                  },
                 ]}
               />
             )}
@@ -436,7 +490,7 @@ function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProp
           <Text
             style={[
               styles.notifMessage,
-              { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#4A5565' },
+              { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#4A5565" },
             ]}
             numberOfLines={2}
           >
@@ -448,9 +502,11 @@ function NotificationCard({ notification, sw, sh, isDark }: NotificationCardProp
           {/* Time + action label */}
           <View style={styles.timeActionRow}>
             <View style={styles.timeRow}>
-              <Text style={{ fontSize: sw(11), color: '#99A1AF' }}>🕐</Text>
+              <Text style={{ fontSize: sw(11), color: "#99A1AF" }}>🕐</Text>
               <View style={{ width: sw(4) }} />
-              <Text style={[styles.timeText, { fontSize: sw(12) }]}>{time}</Text>
+              <Text style={[styles.timeText, { fontSize: sw(12) }]}>
+                {time}
+              </Text>
             </View>
 
             {actionLabel !== null && (
@@ -509,7 +565,7 @@ function ImageWithBadge({
           },
         ]}
       >
-        <Text style={{ fontSize: sw(22), color: '#99A1AF' }}>🖼️</Text>
+        <Text style={{ fontSize: sw(22), color: "#99A1AF" }}>🖼️</Text>
       </View>
 
       {/* Icon badge overlaid at bottom-right */}
@@ -517,7 +573,7 @@ function ImageWithBadge({
         style={[
           styles.imageBadge,
           {
-            position: 'absolute',
+            position: "absolute",
             left: sw(36),
             top: sh(71.95),
             width: sw(23.99),
@@ -570,8 +626,8 @@ const styles = StyleSheet.create({
   },
   // Decorative background circle
   decorCircle: {
-    position: 'absolute',
-    backgroundColor: 'rgba(212,175,55,0.05)',
+    position: "absolute",
+    backgroundColor: "rgba(212,175,55,0.05)",
     zIndex: 0,
   },
   // Header
@@ -581,47 +637,47 @@ const styles = StyleSheet.create({
   },
   headerInner: {},
   titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   backAndTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   backButton: {
     borderWidth: 1.1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   screenTitle: {
-    fontFamily: 'Outfit',
-    fontWeight: '700',
+    fontFamily: "Outfit",
+    fontWeight: "700",
     lineHeight: 28,
   },
   unreadSubtitle: {
-    fontFamily: 'Outfit',
-    fontWeight: '400',
+    fontFamily: "Outfit",
+    fontWeight: "400",
     lineHeight: 16,
   },
   markReadButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   markReadText: {
-    fontFamily: 'Outfit',
-    fontWeight: '500',
-    color: '#D4AF37',
+    fontFamily: "Outfit",
+    fontWeight: "500",
+    color: "#D4AF37",
     lineHeight: 20,
   },
   filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   filterTab: {},
   filterTabText: {
-    fontFamily: 'Outfit',
-    fontWeight: '600',
+    fontFamily: "Outfit",
+    fontWeight: "600",
     lineHeight: 20,
   },
   // Notification card
@@ -629,67 +685,67 @@ const styles = StyleSheet.create({
     borderWidth: 1.1,
   },
   cardRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
   cardContent: {
     flex: 1,
   },
   titleDotRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   notifTitle: {
-    fontFamily: 'Outfit',
-    fontWeight: '700',
+    fontFamily: "Outfit",
+    fontWeight: "700",
     lineHeight: 20,
     flex: 1,
     marginRight: 4,
   },
   unreadDot: {
-    backgroundColor: '#D4AF37',
+    backgroundColor: "#D4AF37",
     flexShrink: 0,
   },
   notifMessage: {
-    fontFamily: 'Outfit',
-    fontWeight: '400',
+    fontFamily: "Outfit",
+    fontWeight: "400",
     lineHeight: 16,
   },
   timeActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   timeText: {
-    fontFamily: 'Outfit',
-    fontWeight: '400',
-    color: '#99A1AF',
+    fontFamily: "Outfit",
+    fontWeight: "400",
+    color: "#99A1AF",
     lineHeight: 16,
   },
   actionLabel: {
-    fontFamily: 'Outfit',
-    fontWeight: '600',
-    color: '#D4AF37',
+    fontFamily: "Outfit",
+    fontWeight: "600",
+    color: "#D4AF37",
     lineHeight: 16,
   },
   // Image with badge
   imagePlaceholder: {
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
   },
   imageBadge: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   // Icon-only badge
   iconOnlyBadge: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

@@ -1,23 +1,21 @@
-import React, { useState , useEffect,} from 'react';
+import React, { useEffect, useState } from "react";
 import {
-  View,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-} from 'react-native';
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
-import { useRoute } from '@react-navigation/native';
 
 // Uncomment when using React Navigation:
-import { useNavigation } from '@react-navigation/native';
-import { RouteProp } from '@react-navigation/native';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -46,58 +44,67 @@ interface ProductItem {
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const TIMELINE_STEPS: TimelineStep[] = [
-  { title: 'Order Placed', date: 'Jan 12, 2024', isActive: true },
-  { title: 'Processing', date: 'Jan 13, 2024', isActive: true },
-  { title: 'Shipped', date: 'Jan 14, 2024', isActive: false },
-  { title: 'Delivered', date: 'Estimated Jan 16', isActive: false },
+  { title: "Order Placed", date: "Jan 12, 2024", isActive: true },
+  { title: "Processing", date: "Jan 13, 2024", isActive: true },
+  { title: "Shipped", date: "Jan 14, 2024", isActive: false },
+  { title: "Delivered", date: "Estimated Jan 16", isActive: false },
 ];
 
 const ORDER_ITEMS: ProductItem[] = [
-  { title: 'Luxury Item Name', details: 'Size: M • Color: Black', quantity: 1, price: 120.0 },
-  { title: 'Luxury Item Name', details: 'Size: M • Color: Black', quantity: 1, price: 120.0 },
+  {
+    title: "Luxury Item Name",
+    details: "Size: M • Color: Black",
+    quantity: 1,
+    price: 120.0,
+  },
+  {
+    title: "Luxury Item Name",
+    details: "Size: M • Color: Black",
+    quantity: 1,
+    price: 120.0,
+  },
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function OrderDetailScreen() {
+  const navigation = useNavigation<any>();
   const route = useRoute<any>();
-const { orderId } = route.params;
-const [order, setOrder] = useState<any>(null);
+  const { orderId } = route.params;
+  const [order, setOrder] = useState<any>(null);
 
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const orderNumber = orderId?.slice(0, 10).toUpperCase();
-const date = order?.createdAt?.toDate?.().toLocaleDateString() ?? "";
-const price = order?.total ?? 0;
-const status = order?.status ?? "Processing";
+  const date = order?.createdAt?.toDate?.().toLocaleDateString() ?? "";
+  const price = order?.total ?? 0;
+  const status = order?.status ?? "Processing";
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
+  useEffect(() => {
+    fetchOrder();
+  }, []);
 
-useEffect(() => {
-  fetchOrder();
-}, []);
+  async function fetchOrder() {
+    const user = auth.currentUser;
+    if (!user) return;
 
-async function fetchOrder() {
-  const user = auth.currentUser;
-  if (!user) return;
+    const ref = doc(db, "users", user.uid, "orders", orderId);
+    const snapshot = await getDoc(ref);
 
-  const ref = doc(db, "users", user.uid, "orders", orderId);
-  const snapshot = await getDoc(ref);
-
-  if (snapshot.exists()) {
-    setOrder(snapshot.data());
+    if (snapshot.exists()) {
+      setOrder(snapshot.data());
+    }
   }
-}
 
   const cardStyle = {
     borderRadius: 16,
-    backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-    borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+    backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+    borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
     borderWidth: 1.1,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
@@ -105,22 +112,25 @@ async function fetchOrder() {
   };
 
   const subtotal =
-  order?.items?.reduce(
-    (sum: number, item: any) => sum + item.price * item.quantity,
-    0
-  ) ?? 0;
+    order?.items?.reduce(
+      (sum: number, item: any) => sum + item.price * item.quantity,
+      0,
+    ) ?? 0;
 
-const shipping = order?.shippingCost ?? 0;
+  const shipping = order?.shippingCost ?? 0;
 
-const tax = order?.tax ?? 0;
+  const tax = order?.tax ?? 0;
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#121212' : '#F8FAFC'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#121212" : "#F8FAFC"}
       />
 
       <ScrollView
@@ -134,10 +144,15 @@ const tax = order?.tax ?? 0;
         {/* ── Header ── */}
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => { /* navigation.goBack() */ }}
+            onPress={() => navigation.goBack()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={{ fontSize: sw(20), color: isDark ? '#F9FAFB' : '#111827' }}>
+            <Text
+              style={{
+                fontSize: sw(20),
+                color: isDark ? "#F9FAFB" : "#111827",
+              }}
+            >
               ←
             </Text>
           </TouchableOpacity>
@@ -148,7 +163,7 @@ const tax = order?.tax ?? 0;
             <Text
               style={[
                 styles.headerTitle,
-                { fontSize: sw(20), color: isDark ? '#F9FAFB' : '#111827' },
+                { fontSize: sw(20), color: isDark ? "#F9FAFB" : "#111827" },
               ]}
             >
               Order Details
@@ -156,7 +171,7 @@ const tax = order?.tax ?? 0;
             <Text
               style={[
                 styles.headerSubtitle,
-                { fontSize: sw(14), color: isDark ? '#9CA3AF' : '#6A7282' },
+                { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#6A7282" },
               ]}
             >
               Order #{orderNumber}
@@ -167,10 +182,24 @@ const tax = order?.tax ?? 0;
         <View style={{ height: sh(23.99) }} />
 
         {/* ── Status Card ── */}
-        <View style={[cardStyle, { paddingHorizontal: sw(25.09), paddingTop: sh(25.09), paddingBottom: 1.1 }]}>
+        <View
+          style={[
+            cardStyle,
+            {
+              paddingHorizontal: sw(25.09),
+              paddingTop: sh(25.09),
+              paddingBottom: 1.1,
+            },
+          ]}
+        >
           {/* Status row */}
           <View style={styles.statusRow}>
-            <Text style={[styles.statusLabel, { fontSize: sw(14), color: isDark ? '#9CA3AF' : '#6A7282' }]}>
+            <Text
+              style={[
+                styles.statusLabel,
+                { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#6A7282" },
+              ]}
+            >
               Status
             </Text>
             <View
@@ -179,7 +208,7 @@ const tax = order?.tax ?? 0;
                 {
                   paddingHorizontal: sw(8),
                   paddingVertical: sh(2),
-                  backgroundColor: '#D4AF37',
+                  backgroundColor: "#D4AF37",
                   borderRadius: 8,
                 },
               ]}
@@ -208,15 +237,15 @@ const tax = order?.tax ?? 0;
                 paddingHorizontal: sw(15.99),
                 paddingTop: sh(15.99),
                 paddingBottom: 1.1,
-                backgroundColor: isDark ? '#2A2A2A' : '#F9FAFB',
-                borderBottomColor: isDark ? '#374151' : '#F3F4F6',
+                backgroundColor: isDark ? "#2A2A2A" : "#F9FAFB",
+                borderBottomColor: isDark ? "#374151" : "#F3F4F6",
               },
             ]}
           >
             <Text
               style={[
                 styles.itemsHeaderText,
-                { fontSize: sw(18), color: isDark ? '#F9FAFB' : '#111827' },
+                { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#111827" },
               ]}
             >
               Items
@@ -230,8 +259,8 @@ const tax = order?.tax ?? 0;
                   title: item.title,
                   details: "",
                   quantity: item.quantity,
-                  price: item.price
-                }}  
+                  price: item.price,
+                }}
                 sw={sw}
                 sh={sh}
                 isDark={isDark}
@@ -240,7 +269,7 @@ const tax = order?.tax ?? 0;
                 <View
                   style={{
                     height: 1.1,
-                    backgroundColor: isDark ? '#374151' : '#F3F4F6',
+                    backgroundColor: isDark ? "#374151" : "#F3F4F6",
                   }}
                 />
               )}
@@ -251,11 +280,32 @@ const tax = order?.tax ?? 0;
         <View style={{ height: sh(23.99) }} />
 
         {/* ── Shipping Address Card ── */}
-        <View style={[cardStyle, { paddingHorizontal: sw(21.1), paddingTop: sh(21.1), paddingBottom: 1.1 }]}>
+        <View
+          style={[
+            cardStyle,
+            {
+              paddingHorizontal: sw(21.1),
+              paddingTop: sh(21.1),
+              paddingBottom: 1.1,
+            },
+          ]}
+        >
           <View style={styles.cardSectionHeader}>
-            <Text style={{ fontSize: sw(14), color: isDark ? '#6B7280' : '#99A1AF' }}>📍</Text>
+            <Text
+              style={{
+                fontSize: sw(14),
+                color: isDark ? "#6B7280" : "#99A1AF",
+              }}
+            >
+              📍
+            </Text>
             <View style={{ width: sw(7.99) }} />
-            <Text style={[styles.cardSectionTitle, { fontSize: sw(14), color: isDark ? '#F9FAFB' : '#111827' }]}>
+            <Text
+              style={[
+                styles.cardSectionTitle,
+                { fontSize: sw(14), color: isDark ? "#F9FAFB" : "#111827" },
+              ]}
+            >
               Shipping Address
             </Text>
           </View>
@@ -264,10 +314,10 @@ const tax = order?.tax ?? 0;
 
           <View style={{ paddingLeft: sw(23.99) }}>
             {[
-              { text: 'Jane Doe', muted: false },
-              { text: '123 Luxury Lane, Apt 4B', muted: true },
-              { text: 'Beverly Hills, CA 90210', muted: true },
-              { text: 'United States', muted: true },
+              { text: "Jane Doe", muted: false },
+              { text: "123 Luxury Lane, Apt 4B", muted: true },
+              { text: "Beverly Hills, CA 90210", muted: true },
+              { text: "United States", muted: true },
             ].map(({ text, muted }) => (
               <Text
                 key={text}
@@ -276,8 +326,12 @@ const tax = order?.tax ?? 0;
                   {
                     fontSize: sw(14),
                     color: muted
-                      ? isDark ? '#9CA3AF' : '#4A5565'
-                      : isDark ? '#F9FAFB' : '#111827',
+                      ? isDark
+                        ? "#9CA3AF"
+                        : "#4A5565"
+                      : isDark
+                        ? "#F9FAFB"
+                        : "#111827",
                   },
                 ]}
               >
@@ -290,11 +344,32 @@ const tax = order?.tax ?? 0;
         <View style={{ height: sh(23.99) }} />
 
         {/* ── Payment Method Card ── */}
-        <View style={[cardStyle, { paddingHorizontal: sw(21.1), paddingTop: sh(21.1), paddingBottom: 1.1 }]}>
+        <View
+          style={[
+            cardStyle,
+            {
+              paddingHorizontal: sw(21.1),
+              paddingTop: sh(21.1),
+              paddingBottom: 1.1,
+            },
+          ]}
+        >
           <View style={styles.cardSectionHeader}>
-            <Text style={{ fontSize: sw(14), color: isDark ? '#6B7280' : '#99A1AF' }}>💳</Text>
+            <Text
+              style={{
+                fontSize: sw(14),
+                color: isDark ? "#6B7280" : "#99A1AF",
+              }}
+            >
+              💳
+            </Text>
             <View style={{ width: sw(7.99) }} />
-            <Text style={[styles.cardSectionTitle, { fontSize: sw(14), color: isDark ? '#F9FAFB' : '#111827' }]}>
+            <Text
+              style={[
+                styles.cardSectionTitle,
+                { fontSize: sw(14), color: isDark ? "#F9FAFB" : "#111827" },
+              ]}
+            >
               Payment Method
             </Text>
           </View>
@@ -302,10 +377,20 @@ const tax = order?.tax ?? 0;
           <View style={{ height: sh(11.99) }} />
 
           <View style={{ paddingLeft: sw(23.99) }}>
-            <Text style={[styles.addressLine, { fontSize: sw(14), color: isDark ? '#F9FAFB' : '#111827' }]}>
+            <Text
+              style={[
+                styles.addressLine,
+                { fontSize: sw(14), color: isDark ? "#F9FAFB" : "#111827" },
+              ]}
+            >
               Visa ending in 4242
             </Text>
-            <Text style={[styles.addressLine, { fontSize: sw(14), color: isDark ? '#9CA3AF' : '#4A5565' }]}>
+            <Text
+              style={[
+                styles.addressLine,
+                { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#4A5565" },
+              ]}
+            >
               Expires 12/25
             </Text>
           </View>
@@ -314,24 +399,67 @@ const tax = order?.tax ?? 0;
         <View style={{ height: sh(23.99) }} />
 
         {/* ── Order Summary Card ── */}
-        <View style={[cardStyle, { paddingHorizontal: sw(25.09), paddingTop: sh(25.09), paddingBottom: 1.1 }]}>
-          <Text style={[styles.summaryTitle, { fontSize: sw(18), color: isDark ? '#F9FAFB' : '#111827' }]}>
+        <View
+          style={[
+            cardStyle,
+            {
+              paddingHorizontal: sw(25.09),
+              paddingTop: sh(25.09),
+              paddingBottom: 1.1,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.summaryTitle,
+              { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#111827" },
+            ]}
+          >
             Order Summary
           </Text>
 
           <View style={{ height: sh(15.99) }} />
 
-          <SummaryRow label="Subtotal" amount={subtotal} isTotal={false} sw={sw} isDark={isDark} />
+          <SummaryRow
+            label="Subtotal"
+            amount={subtotal}
+            isTotal={false}
+            sw={sw}
+            isDark={isDark}
+          />
           <View style={{ height: sh(11.99) }} />
-          <SummaryRow label="Shipping" amount={shipping} isTotal={false} sw={sw} isDark={isDark} />
+          <SummaryRow
+            label="Shipping"
+            amount={shipping}
+            isTotal={false}
+            sw={sw}
+            isDark={isDark}
+          />
           <View style={{ height: sh(11.99) }} />
-          <SummaryRow label="Tax" amount={tax} isTotal={false} sw={sw} isDark={isDark} />
+          <SummaryRow
+            label="Tax"
+            amount={tax}
+            isTotal={false}
+            sw={sw}
+            isDark={isDark}
+          />
           <View style={{ height: sh(11.99) }} />
 
-          <View style={{ height: 1, backgroundColor: isDark ? '#374151' : 'rgba(0,0,0,0.1)' }} />
+          <View
+            style={{
+              height: 1,
+              backgroundColor: isDark ? "#374151" : "rgba(0,0,0,0.1)",
+            }}
+          />
           <View style={{ height: sh(11.99) }} />
 
-          <SummaryRow label="Total" amount={price} isTotal={true} sw={sw} isDark={isDark} />
+          <SummaryRow
+            label="Total"
+            amount={price}
+            isTotal={true}
+            sw={sw}
+            isDark={isDark}
+          />
         </View>
 
         <View style={{ height: sh(23.99) }} />
@@ -346,14 +474,19 @@ const tax = order?.tax ?? 0;
                 height: sh(48),
                 paddingHorizontal: sw(16),
                 borderRadius: 14,
-                backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-                borderColor: isDark ? '#374151' : 'rgba(0,0,0,0.1)',
+                backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+                borderColor: isDark ? "#374151" : "rgba(0,0,0,0.1)",
               },
             ]}
             activeOpacity={0.8}
             onPress={() => {}}
           >
-            <Text style={[styles.invoiceButtonText, { fontSize: sw(14), color: isDark ? '#F9FAFB' : '#0A0A0A' }]}>
+            <Text
+              style={[
+                styles.invoiceButtonText,
+                { fontSize: sw(14), color: isDark ? "#F9FAFB" : "#0A0A0A" },
+              ]}
+            >
               Download Invoice
             </Text>
           </TouchableOpacity>
@@ -368,13 +501,18 @@ const tax = order?.tax ?? 0;
                 height: sh(48),
                 paddingHorizontal: sw(16),
                 borderRadius: 14,
-                backgroundColor: isDark ? '#F9FAFB' : '#111827',
+                backgroundColor: isDark ? "#F9FAFB" : "#111827",
               },
             ]}
             activeOpacity={0.85}
             onPress={() => {}}
           >
-            <Text style={[styles.buyAgainButtonText, { fontSize: sw(14), color: isDark ? '#111827' : '#FFFFFF' }]}>
+            <Text
+              style={[
+                styles.buyAgainButtonText,
+                { fontSize: sw(14), color: isDark ? "#111827" : "#FFFFFF" },
+              ]}
+            >
               Buy Again
             </Text>
           </TouchableOpacity>
@@ -399,7 +537,8 @@ function Timeline({ steps, sw, sh, isDark }: TimelineProps) {
   // Number of active steps (determines filled line height)
   const activeCount = steps.filter((s) => s.isActive).length;
   const STEP_HEIGHT = sh(31.99) + sh(23.99); // circle + gap
-  const filledHeight = activeCount > 1 ? (activeCount - 1) * STEP_HEIGHT - sh(7) : 0;
+  const filledHeight =
+    activeCount > 1 ? (activeCount - 1) * STEP_HEIGHT - sh(7) : 0;
 
   return (
     <View style={{ height: sh(231.88), marginBottom: sh(8) }}>
@@ -411,7 +550,7 @@ function Timeline({ steps, sw, sh, isDark }: TimelineProps) {
             left: sw(14.99),
             top: sh(7.99),
             height: sh(215.91),
-            backgroundColor: isDark ? '#374151' : '#F3F4F6',
+            backgroundColor: isDark ? "#374151" : "#F3F4F6",
           },
         ]}
       />
@@ -423,13 +562,13 @@ function Timeline({ steps, sw, sh, isDark }: TimelineProps) {
             left: sw(14.92),
             top: sh(7.61),
             height: filledHeight,
-            backgroundColor: isDark ? '#F9FAFB' : '#111827',
+            backgroundColor: isDark ? "#F9FAFB" : "#111827",
           },
         ]}
       />
 
       {/* Steps */}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+      <View style={{ position: "absolute", left: 0, right: 0, top: 0 }}>
         {steps.map((step, index) => (
           <View key={step.title}>
             <TimelineItem step={step} sw={sw} sh={sh} isDark={isDark} />
@@ -463,16 +602,28 @@ function TimelineItem({ step, sw, sh, isDark }: TimelineItemProps) {
             borderRadius: sw(31.99) / 2,
             padding: 1.1,
             backgroundColor: isActive
-              ? isDark ? '#F9FAFB' : '#111827'
-              : isDark ? '#1E1E1E' : '#FFFFFF',
+              ? isDark
+                ? "#F9FAFB"
+                : "#111827"
+              : isDark
+                ? "#1E1E1E"
+                : "#FFFFFF",
             borderColor: isActive
-              ? isDark ? '#F9FAFB' : '#111827'
-              : isDark ? '#374151' : '#E5E7EB',
+              ? isDark
+                ? "#F9FAFB"
+                : "#111827"
+              : isDark
+                ? "#374151"
+                : "#E5E7EB",
           },
         ]}
       >
         {isActive ? (
-          <Text style={{ fontSize: sw(13), color: isDark ? '#111827' : '#FFFFFF' }}>✓</Text>
+          <Text
+            style={{ fontSize: sw(13), color: isDark ? "#111827" : "#FFFFFF" }}
+          >
+            ✓
+          </Text>
         ) : (
           <View
             style={[
@@ -481,7 +632,7 @@ function TimelineItem({ step, sw, sh, isDark }: TimelineItemProps) {
                 width: sw(7.99),
                 height: sw(7.99),
                 borderRadius: sw(7.99) / 2,
-                backgroundColor: isDark ? '#6B7280' : '#D1D5DC',
+                backgroundColor: isDark ? "#6B7280" : "#D1D5DC",
               },
             ]}
           />
@@ -498,14 +649,23 @@ function TimelineItem({ step, sw, sh, isDark }: TimelineItemProps) {
             {
               fontSize: sw(14),
               color: isActive
-                ? isDark ? '#F9FAFB' : '#111827'
-                : isDark ? '#6B7280' : '#99A1AF',
+                ? isDark
+                  ? "#F9FAFB"
+                  : "#111827"
+                : isDark
+                  ? "#6B7280"
+                  : "#99A1AF",
             },
           ]}
         >
           {title}
         </Text>
-        <Text style={[styles.timelineDate, { fontSize: sw(12), color: isDark ? '#9CA3AF' : '#6A7282' }]}>
+        <Text
+          style={[
+            styles.timelineDate,
+            { fontSize: sw(12), color: isDark ? "#9CA3AF" : "#6A7282" },
+          ]}
+        >
           {date}
         </Text>
       </View>
@@ -542,7 +702,7 @@ function ProductRow({ item, sw, sh, isDark }: ProductRowProps) {
             width: sw(79.99),
             height: sw(79.99),
             borderRadius: 10,
-            backgroundColor: isDark ? '#374151' : '#F3F4F6',
+            backgroundColor: isDark ? "#374151" : "#F3F4F6",
           },
         ]}
       >
@@ -553,17 +713,37 @@ function ProductRow({ item, sw, sh, isDark }: ProductRowProps) {
       <View style={{ width: sw(15.99) }} />
 
       <View style={styles.productDetails}>
-        <Text style={[styles.productTitle, { fontSize: sw(16), color: isDark ? '#F9FAFB' : '#111827' }]}>
+        <Text
+          style={[
+            styles.productTitle,
+            { fontSize: sw(16), color: isDark ? "#F9FAFB" : "#111827" },
+          ]}
+        >
           {item.title}
         </Text>
-        <Text style={[styles.productSubtitle, { fontSize: sw(14), color: isDark ? '#9CA3AF' : '#6A7282' }]}>
+        <Text
+          style={[
+            styles.productSubtitle,
+            { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#6A7282" },
+          ]}
+        >
           {item.details}
         </Text>
         <View style={styles.productQtyPriceRow}>
-          <Text style={[styles.productQty, { fontSize: sw(14), color: isDark ? '#D1D5DB' : '#0F172A' }]}>
+          <Text
+            style={[
+              styles.productQty,
+              { fontSize: sw(14), color: isDark ? "#D1D5DB" : "#0F172A" },
+            ]}
+          >
             Qty: {item.quantity}
           </Text>
-          <Text style={[styles.productPrice, { fontSize: sw(16), color: isDark ? '#F9FAFB' : '#0F172A' }]}>
+          <Text
+            style={[
+              styles.productPrice,
+              { fontSize: sw(16), color: isDark ? "#F9FAFB" : "#0F172A" },
+            ]}
+          >
             ${item.price.toFixed(2)}
           </Text>
         </View>
@@ -584,17 +764,31 @@ interface SummaryRowProps {
 
 function SummaryRow({ label, amount, isTotal, sw, isDark }: SummaryRowProps) {
   const textColor = isTotal
-    ? isDark ? '#F9FAFB' : '#111827'
-    : isDark ? '#9CA3AF' : '#4A5565';
+    ? isDark
+      ? "#F9FAFB"
+      : "#111827"
+    : isDark
+      ? "#9CA3AF"
+      : "#4A5565";
   const fontSize = isTotal ? sw(18) : sw(14);
-  const fontWeight = isTotal ? '700' : '400';
+  const fontWeight = isTotal ? "700" : "400";
 
   return (
     <View style={styles.summaryRow}>
-      <Text style={[styles.summaryLabel, { fontSize, fontWeight, color: textColor }]}>
+      <Text
+        style={[
+          styles.summaryLabel,
+          { fontSize, fontWeight, color: textColor },
+        ]}
+      >
         {label}
       </Text>
-      <Text style={[styles.summaryAmount, { fontSize, fontWeight, color: textColor }]}>
+      <Text
+        style={[
+          styles.summaryAmount,
+          { fontSize, fontWeight, color: textColor },
+        ]}
+      >
         ${amount.toFixed(2)}
       </Text>
     </View>
@@ -606,51 +800,85 @@ function SummaryRow({ label, amount, isTotal, sw, isDark }: SummaryRowProps) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   // Header
-  header: { flexDirection: 'row', alignItems: 'center' },
-  headerTitle: { fontFamily: 'Arial', fontWeight: '700', lineHeight: 28 },
-  headerSubtitle: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
+  header: { flexDirection: "row", alignItems: "center" },
+  headerTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 28 },
+  headerSubtitle: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
   // Status card
-  statusRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statusLabel: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
+  statusRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  statusLabel: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
   statusBadge: {},
-  statusBadgeText: { fontFamily: 'Arial', fontWeight: '400', color: '#FFFFFF', lineHeight: 16 },
+  statusBadgeText: {
+    fontFamily: "Arial",
+    fontWeight: "400",
+    color: "#FFFFFF",
+    lineHeight: 16,
+  },
   // Timeline
-  timelineTrack: { position: 'absolute', width: 2 },
-  timelineItemRow: { flexDirection: 'row', alignItems: 'center' },
-  timelineCircle: { borderWidth: 1.1, alignItems: 'center', justifyContent: 'center' },
+  timelineTrack: { position: "absolute", width: 2 },
+  timelineItemRow: { flexDirection: "row", alignItems: "center" },
+  timelineCircle: {
+    borderWidth: 1.1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   timelineDot: {},
-  timelineTitle: { fontFamily: 'Arial', fontWeight: '700', lineHeight: 20 },
-  timelineDate: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 16 },
+  timelineTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 20 },
+  timelineDate: { fontFamily: "Arial", fontWeight: "400", lineHeight: 16 },
   // Items card
   itemsHeader: { borderBottomWidth: 1.1 },
-  itemsHeaderText: { fontFamily: 'Arial', fontWeight: '700', lineHeight: 27 },
+  itemsHeaderText: { fontFamily: "Arial", fontWeight: "700", lineHeight: 27 },
   // Product row
-  productRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  productImage: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 },
+  productRow: { flexDirection: "row", alignItems: "flex-start" },
+  productImage: {
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    flexShrink: 0,
+  },
   productDetails: { flex: 1 },
-  productTitle: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 24 },
-  productSubtitle: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
-  productQtyPriceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  productQty: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
-  productPrice: { fontFamily: 'Times New Roman', fontWeight: '700', lineHeight: 24 },
+  productTitle: { fontFamily: "Arial", fontWeight: "400", lineHeight: 24 },
+  productSubtitle: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
+  productQtyPriceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  productQty: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
+  productPrice: {
+    fontFamily: "Times New Roman",
+    fontWeight: "700",
+    lineHeight: 24,
+  },
   // Card section header (shipping / payment)
-  cardSectionHeader: { flexDirection: 'row', alignItems: 'center' },
-  cardSectionTitle: { fontFamily: 'Arial', fontWeight: '700', lineHeight: 20 },
-  addressLine: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
+  cardSectionHeader: { flexDirection: "row", alignItems: "center" },
+  cardSectionTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 20 },
+  addressLine: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
   // Summary card
-  summaryTitle: { fontFamily: 'Arial', fontWeight: '700', lineHeight: 27 },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryLabel: { fontFamily: 'Arial' },
-  summaryAmount: { fontFamily: 'Arial' },
+  summaryTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 27 },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  summaryLabel: { fontFamily: "Arial" },
+  summaryAmount: { fontFamily: "Arial" },
   // Action buttons
-  actionRow: { flexDirection: 'row' },
+  actionRow: { flexDirection: "row" },
   invoiceButton: {
     flex: 1,
     borderWidth: 1.1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  invoiceButtonText: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
-  buyAgainButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  buyAgainButtonText: { fontFamily: 'Arial', fontWeight: '400', lineHeight: 20 },
+  invoiceButtonText: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
+  buyAgainButton: { flex: 1, alignItems: "center", justifyContent: "center" },
+  buyAgainButtonText: {
+    fontFamily: "Arial",
+    fontWeight: "400",
+    lineHeight: 20,
+  },
 });

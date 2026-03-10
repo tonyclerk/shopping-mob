@@ -1,27 +1,26 @@
-import React from 'react';
+import { Ionicons } from "@expo/vector-icons";
+import { collection, getDocs } from "firebase/firestore";
+import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
   Platform,
+  ScrollView,
   StatusBar,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../context/ThemeContext';
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useTheme } from "../context/ThemeContext";
+import type { RootStackParamList } from "../navigation/AppNavigator";
+import { auth, db } from "../services/firebase";
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
-type ProfileScreenProps = {
-  navigation?: {
-    navigate: (screen: string, params?: object) => void;
-    goBack: () => void;
-  };
-};
+type ProfileScreenProps = NativeStackScreenProps<RootStackParamList, "Profile">;
 
 type OptionCardProps = {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: React.ComponentProps<typeof Ionicons>["name"];
   title: string;
   subtitle: string;
   badge?: string;
@@ -45,17 +44,17 @@ type Theme = {
 };
 
 const getTheme = (isDark: boolean): Theme => ({
-  bg:          isDark ? '#121212' : '#F8FAFC',
-  card:        isDark ? '#1E1E1E' : '#FFFFFF',
-  cardBorder:  isDark ? '#2A2A2A' : '#F3F4F6',
-  textPrimary: isDark ? '#F9FAFB' : '#111827',
-  textSecondary:isDark? '#9CA3AF' : '#6A7282',
-  textMuted:   isDark ? '#6B7280' : '#99A1AF',
-  iconBg:      isDark ? '#2A2A2A' : '#F9FAFB',
-  iconColor:   isDark ? '#D1D5DB' : '#4A5565',
-  divider:     isDark ? '#374151' : '#E5E7EB',
-  statsBg:     isDark ? '#1E1E1E' : '#F9FAFB',
-  statsBorder: isDark ? '#2A2A2A' : '#E4E4E4',
+  bg: isDark ? "#121212" : "#F8FAFC",
+  card: isDark ? "#1E1E1E" : "#FFFFFF",
+  cardBorder: isDark ? "#2A2A2A" : "#F3F4F6",
+  textPrimary: isDark ? "#F9FAFB" : "#111827",
+  textSecondary: isDark ? "#9CA3AF" : "#6A7282",
+  textMuted: isDark ? "#6B7280" : "#99A1AF",
+  iconBg: isDark ? "#2A2A2A" : "#F9FAFB",
+  iconColor: isDark ? "#D1D5DB" : "#4A5565",
+  divider: isDark ? "#374151" : "#E5E7EB",
+  statsBg: isDark ? "#1E1E1E" : "#F9FAFB",
+  statsBorder: isDark ? "#2A2A2A" : "#E4E4E4",
 });
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
@@ -63,13 +62,58 @@ const getTheme = (isDark: boolean): Theme => ({
 export function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { isDark } = useTheme();
   const t = getTheme(isDark);
+  const user = auth.currentUser;
+  const [stats, setStats] = useState({ orders: 0, wishlist: 0 });
+  const displayName = user?.displayName ?? "Guest";
+  const memberSince = user?.metadata?.creationTime
+    ? new Date(user.metadata.creationTime).getFullYear()
+    : "—";
 
   // ── Stat Item ───────────────────────────────────────────────────────────────
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadStats = async () => {
+      if (!user) {
+        if (isMounted) {
+          setStats({ orders: 0, wishlist: 0 });
+        }
+        return;
+      }
+
+      try {
+        const [ordersSnapshot, wishlistSnapshot] = await Promise.all([
+          getDocs(collection(db, "users", user.uid, "orders")),
+          getDocs(collection(db, "users", user.uid, "wishlist")),
+        ]);
+
+        if (isMounted) {
+          setStats({
+            orders: ordersSnapshot.size,
+            wishlist: wishlistSnapshot.size,
+          });
+        }
+      } catch (error) {
+        console.log("Failed to load profile stats:", error);
+      }
+    };
+
+    loadStats();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
+
   function StatItem({ value, label }: { value: string; label: string }) {
     return (
       <View style={styles.statItem}>
-        <Text style={[styles.statValue, { color: t.textPrimary }]}>{value}</Text>
-        <Text style={[styles.statLabel, { color: t.textSecondary }]}>{label}</Text>
+        <Text style={[styles.statValue, { color: t.textPrimary }]}>
+          {value}
+        </Text>
+        <Text style={[styles.statLabel, { color: t.textSecondary }]}>
+          {label}
+        </Text>
       </View>
     );
   }
@@ -82,45 +126,67 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
         <TouchableOpacity
           style={[
             styles.backBtn,
-            { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.7)' },
+            {
+              backgroundColor: isDark
+                ? "rgba(255,255,255,0.2)"
+                : "rgba(255,255,255,0.7)",
+            },
           ]}
           onPress={() => navigation && navigation.goBack()}
         >
           <Ionicons
             name="arrow-back"
             size={16}
-            color={isDark ? '#FFFFFF' : '#000000'}
+            color={isDark ? "#FFFFFF" : "#000000"}
           />
         </TouchableOpacity>
 
         {/* Avatar */}
         <View style={styles.avatarWrapper}>
-          <View style={[styles.avatar, { backgroundColor: isDark ? '#2A2A2A' : '#D1D5DB' }]}>
-            <Ionicons name="person" size={48} color={isDark ? '#9CA3AF' : '#6B7280'} />
+          <View
+            style={[
+              styles.avatar,
+              { backgroundColor: isDark ? "#2A2A2A" : "#D1D5DB" },
+            ]}
+          >
+            <Ionicons
+              name="person"
+              size={48}
+              color={isDark ? "#9CA3AF" : "#6B7280"}
+            />
           </View>
           <TouchableOpacity
             style={[
               styles.editBtn,
-              { backgroundColor: isDark ? '#F9FAFB' : '#111827' },
+              { backgroundColor: isDark ? "#F9FAFB" : "#111827" },
             ]}
           >
             <Ionicons
               name="add"
               size={14}
-              color={isDark ? '#111827' : '#FFFFFF'}
+              color={isDark ? "#111827" : "#FFFFFF"}
             />
           </TouchableOpacity>
         </View>
 
         {/* Name */}
-        <Text style={[styles.name, { color: t.textPrimary }]}>Jane Doe</Text>
-        <Text style={[styles.memberSince, { color: t.textMuted }]}>Member since 2023</Text>
+        <Text style={[styles.name, { color: t.textPrimary }]}>
+          {displayName}
+        </Text>
+        <Text style={[styles.memberSince, { color: t.textMuted }]}>
+          Member since {memberSince}
+        </Text>
 
         {/* Stats */}
-        <View style={[styles.statsBox, { backgroundColor: t.statsBg, borderColor: t.statsBorder }]}>
-          <StatItem value="12" label="ORDERS" />
+        <View
+          style={[
+            styles.statsBox,
+            { backgroundColor: t.statsBg, borderColor: t.statsBorder },
+          ]}
+        >
+          <StatItem value={String(stats.orders)} label="ORDERS" />
           <View style={[styles.statDivider, { backgroundColor: t.divider }]} />
-          <StatItem value="5" label="WISHLIST" />
+          <StatItem value={String(stats.wishlist)} label="WISHLIST" />
           <View style={[styles.statDivider, { backgroundColor: t.divider }]} />
           <StatItem value="2" label="REVIEWS" />
         </View>
@@ -129,10 +195,19 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
   }
 
   // ── Option Card ─────────────────────────────────────────────────────────────
-  function OptionCard({ icon, title, subtitle, badge, onTap }: OptionCardProps) {
+  function OptionCard({
+    icon,
+    title,
+    subtitle,
+    badge,
+    onTap,
+  }: OptionCardProps) {
     return (
       <TouchableOpacity
-        style={[styles.optionCard, { backgroundColor: t.card, borderColor: t.cardBorder }]}
+        style={[
+          styles.optionCard,
+          { backgroundColor: t.card, borderColor: t.cardBorder },
+        ]}
         onPress={onTap}
         activeOpacity={0.85}
       >
@@ -144,31 +219,40 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
         {/* Text */}
         <View style={styles.optionText}>
           <View style={styles.optionTitleRow}>
-            <Text style={[styles.optionTitle, { color: t.textPrimary }]}>{title}</Text>
+            <Text style={[styles.optionTitle, { color: t.textPrimary }]}>
+              {title}
+            </Text>
             {badge ? (
               <View
                 style={[
                   styles.badge,
                   {
-                    backgroundColor: isDark ? '#7F1D1D' : '#FEF2F2',
-                    borderColor: isDark ? '#991B1B' : '#FFE2E2',
+                    backgroundColor: isDark ? "#7F1D1D" : "#FEF2F2",
+                    borderColor: isDark ? "#991B1B" : "#FFE2E2",
                   },
                 ]}
               >
-                <Text style={[styles.badgeText, { color: isDark ? '#FCA5A5' : '#FB2C36' }]}>
+                <Text
+                  style={[
+                    styles.badgeText,
+                    { color: isDark ? "#FCA5A5" : "#FB2C36" },
+                  ]}
+                >
                   {badge}
                 </Text>
               </View>
             ) : null}
           </View>
-          <Text style={[styles.optionSubtitle, { color: t.textSecondary }]}>{subtitle}</Text>
+          <Text style={[styles.optionSubtitle, { color: t.textSecondary }]}>
+            {subtitle}
+          </Text>
         </View>
 
         {/* Arrow */}
         <Ionicons
           name="chevron-forward"
           size={20}
-          color={isDark ? '#6B7280' : '#D1D5DC'}
+          color={isDark ? "#6B7280" : "#D1D5DC"}
         />
       </TouchableOpacity>
     );
@@ -184,7 +268,7 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
   // ── RENDER ──────────────────────────────────────────────────────────────────
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <ScrollView showsVerticalScrollIndicator={false}>
         <Header />
@@ -199,28 +283,28 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
             title="My Orders"
             subtitle="Track & manage orders"
             badge="2 Active"
-            onTap={() => navigation && navigation.navigate('MyOrders')}
+            onTap={() => navigation && navigation.navigate("MyOrders")}
           />
           <View style={{ height: 12 }} />
           <OptionCard
             icon="heart-outline"
             title="Wishlist"
             subtitle="Your favorite styles"
-            onTap={() => navigation && navigation.navigate('Wishlist')}
+            onTap={() => navigation && navigation.navigate("Wishlist")}
           />
           <View style={{ height: 12 }} />
           <OptionCard
             icon="location-outline"
             title="Addresses"
             subtitle="Delivery locations"
-            onTap={() => navigation && navigation.navigate('Addresses')}
+            onTap={() => navigation && navigation.navigate("Addresses")}
           />
           <View style={{ height: 12 }} />
           <OptionCard
             icon="card-outline"
             title="Payment Methods"
             subtitle="Cards & billing"
-            onTap={() => navigation && navigation.navigate('PaymentMethods')}
+            onTap={() => navigation && navigation.navigate("PaymentMethods")}
           />
 
           <View style={{ height: 32 }} />
@@ -233,21 +317,21 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
             icon="notifications-outline"
             title="Notifications"
             subtitle="Offers & updates"
-            onTap={() => navigation && navigation.navigate('Notifications')}
+            onTap={() => navigation && navigation.navigate("Notifications")}
           />
           <View style={{ height: 12 }} />
           <OptionCard
             icon="settings-outline"
             title="Preferences"
             subtitle="App settings"
-            onTap={() => navigation && navigation.navigate('Preferences')}
+            onTap={() => navigation && navigation.navigate("Preferences")}
           />
           <View style={{ height: 12 }} />
           <OptionCard
             icon="help-circle-outline"
             title="Help & Support"
             subtitle="24/7 Customer care"
-            onTap={() => navigation && navigation.navigate('HelpSupport')}
+            onTap={() => navigation && navigation.navigate("HelpSupport")}
           />
 
           <View style={{ height: 32 }} />
@@ -279,54 +363,55 @@ const styles = StyleSheet.create({
 
   // Header
   header: {
-    paddingTop: Platform.OS === 'ios' ? 60 : (StatusBar.currentHeight ?? 24) + 16,
+    paddingTop:
+      Platform.OS === "ios" ? 60 : (StatusBar.currentHeight ?? 24) + 16,
     paddingBottom: 28,
     paddingHorizontal: 20,
-    alignItems: 'center',
+    alignItems: "center",
     borderBottomLeftRadius: 48,
     borderBottomRightRadius: 48,
-    shadowColor: '#E5E7EB',
+    shadowColor: "#E5E7EB",
     shadowOffset: { width: 0, height: 20 },
     shadowOpacity: 0.5,
     shadowRadius: 25,
     elevation: 8,
   },
   backBtn: {
-    position: 'absolute',
+    position: "absolute",
     left: 20,
-    top: Platform.OS === 'ios' ? 60 : (StatusBar.currentHeight ?? 24) + 16,
+    top: Platform.OS === "ios" ? 60 : (StatusBar.currentHeight ?? 24) + 16,
     width: 36,
     height: 36,
     borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarWrapper: {
-    position: 'relative',
+    position: "relative",
     marginBottom: 16,
   },
   avatar: {
     width: 112,
     height: 112,
     borderRadius: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 25 },
     shadowOpacity: 0.25,
     shadowRadius: 50,
     elevation: 10,
   },
   editBtn: {
-    position: 'absolute',
+    position: "absolute",
     right: 0,
     bottom: 0,
     width: 32,
     height: 32,
     borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 6,
@@ -334,39 +419,39 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 30,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: "700",
+    textAlign: "center",
     marginBottom: 4,
   },
   memberSince: {
     fontSize: 14,
-    textAlign: 'center',
+    textAlign: "center",
     marginBottom: 24,
   },
 
   // Stats
   statsBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
-    width: '100%',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-evenly",
+    width: "100%",
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
   },
   statItem: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: "center",
   },
   statValue: {
     fontSize: 20,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: "700",
+    textAlign: "center",
   },
   statLabel: {
     fontSize: 12,
     letterSpacing: 0.3,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: 2,
   },
   statDivider: {
@@ -381,19 +466,19 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: 1.4,
     paddingHorizontal: 8,
   },
 
   // Option Card
   optionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
     shadowRadius: 3,
@@ -403,9 +488,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
@@ -416,12 +501,12 @@ const styles = StyleSheet.create({
     marginLeft: 16,
   },
   optionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   optionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   optionSubtitle: {
     fontSize: 13,
@@ -436,20 +521,20 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 10,
-    fontWeight: '400',
+    fontWeight: "400",
   },
 
   // Sign Out
   signOutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: '#FFE2E2',
+    borderColor: "#FFE2E2",
     borderRadius: 16,
     height: 58,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
     shadowRadius: 3,
@@ -457,14 +542,14 @@ const styles = StyleSheet.create({
   },
   signOutText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#FB2C36',
+    fontWeight: "700",
+    color: "#FB2C36",
     marginLeft: 8,
   },
 
   // Version
   version: {
     fontSize: 12,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

@@ -1,16 +1,17 @@
-import React, { useState } from 'react';
+import { useNavigation } from "@react-navigation/native";
+import React, { useState } from "react";
 import {
-  View,
+  FlatList,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  FlatList,
-  SafeAreaView,
-  StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  StatusBar,
-} from 'react-native';
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 
 // react-native-linear-gradient is needed for card gradients.
 // Install: yarn add react-native-linear-gradient
@@ -29,40 +30,40 @@ interface CardData {
   cardHolder: string;
   expiry: string;
   isDefault: boolean;
-  gradientColors: string[];   // replaces Flutter LinearGradient
-  gradientStart: 'topLeft' | 'topCenter'; // tracks gradient direction
+  gradientColors: string[]; // replaces Flutter LinearGradient
+  gradientStart: "topLeft" | "topCenter"; // tracks gradient direction
 }
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const INITIAL_CARDS: CardData[] = [
   {
-    id: '1',
-    type: 'Visa',
-    last4: '4242',
-    cardHolder: 'Jane Doe',
-    expiry: '12/25',
+    id: "1",
+    type: "Visa",
+    last4: "4242",
+    cardHolder: "Jane Doe",
+    expiry: "12/25",
     isDefault: true,
-    gradientColors: ['#101828', '#1E2939'],
-    gradientStart: 'topLeft',
+    gradientColors: ["#101828", "#1E2939"],
+    gradientStart: "topLeft",
   },
   {
-    id: '2',
-    type: 'Mastercard',
-    last4: '8899',
-    cardHolder: 'Jane Doe',
-    expiry: '09/24',
+    id: "2",
+    type: "Mastercard",
+    last4: "8899",
+    cardHolder: "Jane Doe",
+    expiry: "09/24",
     isDefault: false,
-    gradientColors: ['#1E3A8A', '#172554'],
-    gradientStart: 'topCenter',
+    gradientColors: ["#1E3A8A", "#172554"],
+    gradientStart: "topCenter",
   },
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function PaymentMethodsScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const navigation = useNavigation<any>();
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
@@ -75,16 +76,19 @@ export function PaymentMethodsScreen() {
   };
 
   const handleAddNew = () => {
-    // navigation.navigate('AddPayment');
+    navigation.navigate("AddPayment");
   };
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#121212' : '#F8FAFC' }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? "#121212" : "#F8FAFC" },
+      ]}
     >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#1E1E1E' : '#FFFFFF'}
+        barStyle={isDark ? "light-content" : "dark-content"}
+        backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
       {/* ── Header ── */}
@@ -94,25 +98,29 @@ export function PaymentMethodsScreen() {
           {
             height: sh(65.08),
             paddingHorizontal: sw(15.99),
-            backgroundColor: isDark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-            borderBottomColor: isDark ? '#2A2A2A' : '#E5E7EB',
+            backgroundColor: isDark
+              ? "rgba(30,30,30,0.8)"
+              : "rgba(255,255,255,0.8)",
+            borderBottomColor: isDark ? "#2A2A2A" : "#E5E7EB",
           },
         ]}
       >
         <TouchableOpacity
-          onPress={() => { /* navigation.goBack() */ }}
+          onPress={() => navigation.goBack()}
           style={[
             styles.backButton,
             {
               width: sw(35.98),
               height: sw(35.98),
               borderRadius: sw(35.98) / 2,
-              backgroundColor: isDark ? '#2A2A2A' : 'transparent',
+              backgroundColor: isDark ? "#2A2A2A" : "transparent",
             },
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={{ fontSize: sw(16), color: isDark ? '#FFFFFF' : '#111827' }}>
+          <Text
+            style={{ fontSize: sw(16), color: isDark ? "#FFFFFF" : "#111827" }}
+          >
             ←
           </Text>
         </TouchableOpacity>
@@ -122,7 +130,7 @@ export function PaymentMethodsScreen() {
         <Text
           style={[
             styles.headerTitle,
-            { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+            { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
           ]}
         >
           Payment Methods
@@ -161,8 +169,8 @@ export function PaymentMethodsScreen() {
             {
               padding: sw(21.1),
               borderRadius: sw(16),
-              backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-              borderColor: isDark ? '#2A2A2A' : '#F3F4F6',
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#2A2A2A" : "#F3F4F6",
             },
           ]}
         >
@@ -171,13 +179,15 @@ export function PaymentMethodsScreen() {
             <Text
               style={[
                 styles.savedCardTitle,
-                { fontSize: sw(18), color: isDark ? '#FFFFFF' : '#111827' },
+                { fontSize: sw(18), color: isDark ? "#FFFFFF" : "#111827" },
               ]}
             >
               Saved Payment Methods
             </Text>
             <TouchableOpacity onPress={handleAddNew} activeOpacity={0.7}>
-              <Text style={[styles.addNewText, { fontSize: sw(14) }]}>+ Add New</Text>
+              <Text style={[styles.addNewText, { fontSize: sw(14) }]}>
+                + Add New
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -193,7 +203,9 @@ export function PaymentMethodsScreen() {
                 sh={sh}
                 isDark={isDark}
               />
-              {index < cards.length - 1 && <View style={{ height: sh(15.99) }} />}
+              {index < cards.length - 1 && (
+                <View style={{ height: sh(15.99) }} />
+              )}
             </View>
           ))}
         </View>
@@ -208,18 +220,20 @@ export function PaymentMethodsScreen() {
               paddingLeft: sw(15.99),
               height: sh(51.97),
               borderRadius: sw(14),
-              backgroundColor: isDark ? '#0A3A1F' : '#F0FDF4',
+              backgroundColor: isDark ? "#0A3A1F" : "#F0FDF4",
             },
           ]}
         >
-          <Text style={{ fontSize: sw(18), color: isDark ? '#22C55E' : '#008236' }}>
+          <Text
+            style={{ fontSize: sw(18), color: isDark ? "#22C55E" : "#008236" }}
+          >
             🔒
           </Text>
           <View style={{ width: sw(11.99) }} />
           <Text
             style={[
               styles.securityText,
-              { fontSize: sw(12), color: isDark ? '#22C55E' : '#008236' },
+              { fontSize: sw(12), color: isDark ? "#22C55E" : "#008236" },
             ]}
             numberOfLines={2}
           >
@@ -252,7 +266,7 @@ function CreditCard({ card, sw, sh }: CreditCardProps) {
           height: sh(176),
           borderRadius: sw(16),
           backgroundColor: card.gradientColors[0], // fallback until LinearGradient installed
-          shadowColor: '#000',
+          shadowColor: "#000",
           shadowOpacity: 0.1,
           shadowRadius: 25,
           shadowOffset: { width: 0, height: 20 },
@@ -278,7 +292,9 @@ function CreditCard({ card, sw, sh }: CreditCardProps) {
       <View style={[styles.cardContent, { padding: sw(23.99) }]}>
         {/* Top row: card icon + DEFAULT badge */}
         <View style={styles.cardTopRow}>
-          <Text style={{ fontSize: sw(28), color: 'rgba(255,255,255,0.8)' }}>💳</Text>
+          <Text style={{ fontSize: sw(28), color: "rgba(255,255,255,0.8)" }}>
+            💳
+          </Text>
           {card.isDefault && (
             <View
               style={[
@@ -302,10 +318,7 @@ function CreditCard({ card, sw, sh }: CreditCardProps) {
 
         {/* Masked card number */}
         <Text
-          style={[
-            styles.cardNumber,
-            { fontSize: sw(24), letterSpacing: 2.4 },
-          ]}
+          style={[styles.cardNumber, { fontSize: sw(24), letterSpacing: 2.4 }]}
         >
           {`•••• •••• •••• ${card.last4}`}
         </Text>
@@ -315,16 +328,30 @@ function CreditCard({ card, sw, sh }: CreditCardProps) {
         {/* Card holder + expiry row */}
         <View style={styles.cardBottomRow}>
           <View>
-            <Text style={[styles.cardLabel, { fontSize: sw(10) }]}>CARD HOLDER</Text>
+            <Text style={[styles.cardLabel, { fontSize: sw(10) }]}>
+              CARD HOLDER
+            </Text>
             <View style={{ height: sh(2) }} />
-            <Text style={[styles.cardValue, { fontSize: sw(16), letterSpacing: 0.4 }]}>
+            <Text
+              style={[
+                styles.cardValue,
+                { fontSize: sw(16), letterSpacing: 0.4 },
+              ]}
+            >
               {card.cardHolder}
             </Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[styles.cardLabel, { fontSize: sw(10) }]}>EXPIRES</Text>
+          <View style={{ alignItems: "flex-end" }}>
+            <Text style={[styles.cardLabel, { fontSize: sw(10) }]}>
+              EXPIRES
+            </Text>
             <View style={{ height: sh(2) }} />
-            <Text style={[styles.cardValue, { fontSize: sw(16), letterSpacing: 0.4 }]}>
+            <Text
+              style={[
+                styles.cardValue,
+                { fontSize: sw(16), letterSpacing: 0.4 },
+              ]}
+            >
               {card.expiry}
             </Text>
           </View>
@@ -344,7 +371,13 @@ interface PaymentMethodItemProps {
   isDark: boolean;
 }
 
-function PaymentMethodItem({ card, onDelete, sw, sh, isDark }: PaymentMethodItemProps) {
+function PaymentMethodItem({
+  card,
+  onDelete,
+  sw,
+  sh,
+  isDark,
+}: PaymentMethodItemProps) {
   return (
     <View
       style={[
@@ -365,11 +398,13 @@ function PaymentMethodItem({ card, onDelete, sw, sh, isDark }: PaymentMethodItem
               width: sw(39.99),
               height: sw(39.99),
               borderRadius: sw(10),
-              backgroundColor: isDark ? '#2A2A2A' : '#F3F4F6',
+              backgroundColor: isDark ? "#2A2A2A" : "#F3F4F6",
             },
           ]}
         >
-          <Text style={{ fontSize: sw(18), color: isDark ? '#D1D5DB' : '#4A5565' }}>
+          <Text
+            style={{ fontSize: sw(18), color: isDark ? "#D1D5DB" : "#4A5565" }}
+          >
             💳
           </Text>
         </View>
@@ -381,7 +416,7 @@ function PaymentMethodItem({ card, onDelete, sw, sh, isDark }: PaymentMethodItem
           <Text
             style={[
               styles.paymentCardName,
-              { fontSize: sw(14), color: isDark ? '#FFFFFF' : '#111827' },
+              { fontSize: sw(14), color: isDark ? "#FFFFFF" : "#111827" },
             ]}
           >
             {card.type} ending in {card.last4}
@@ -389,7 +424,7 @@ function PaymentMethodItem({ card, onDelete, sw, sh, isDark }: PaymentMethodItem
           <Text
             style={[
               styles.paymentCardExpiry,
-              { fontSize: sw(12), color: isDark ? '#D1D5DB' : '#6A7282' },
+              { fontSize: sw(12), color: isDark ? "#D1D5DB" : "#6A7282" },
             ]}
           >
             Expires {card.expiry}
@@ -403,7 +438,11 @@ function PaymentMethodItem({ card, onDelete, sw, sh, isDark }: PaymentMethodItem
         style={{ opacity: 0 }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <Text style={{ fontSize: sw(16), color: isDark ? '#D1D5DB' : '#99A1AF' }}>🗑️</Text>
+        <Text
+          style={{ fontSize: sw(16), color: isDark ? "#D1D5DB" : "#99A1AF" }}
+        >
+          🗑️
+        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -415,65 +454,65 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   // Header
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderBottomWidth: 1.1,
   },
   backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 28,
   },
   // Credit card
   creditCard: {
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   cardDecorCircle: {
-    position: 'absolute',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    position: "absolute",
+    backgroundColor: "rgba(255,255,255,0.05)",
   },
   cardContent: {
     flex: 1,
   },
   cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   defaultBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
   defaultBadgeText: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: "Inter",
+    fontWeight: "700",
+    color: "#FFFFFF",
     lineHeight: 15,
   },
   cardNumber: {
-    fontFamily: 'Courier New', // closest to Consolas in RN
-    fontWeight: '400',
-    color: '#FFFFFF',
+    fontFamily: "Courier New", // closest to Consolas in RN
+    fontWeight: "400",
+    color: "#FFFFFF",
     lineHeight: 32,
   },
   cardBottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
   },
   cardLabel: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
-    color: 'rgba(255,255,255,0.6)',
+    fontFamily: "Inter",
+    fontWeight: "400",
+    color: "rgba(255,255,255,0.6)",
     lineHeight: 15,
   },
   cardValue: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
-    color: '#FFFFFF',
+    fontFamily: "Inter",
+    fontWeight: "400",
+    color: "#FFFFFF",
     lineHeight: 24,
   },
   // Saved methods card
@@ -481,57 +520,57 @@ const styles = StyleSheet.create({
     borderWidth: 1.1,
   },
   savedCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   savedCardTitle: {
-    fontFamily: 'Inter',
-    fontWeight: '700',
+    fontFamily: "Inter",
+    fontWeight: "700",
     lineHeight: 27,
     flex: 1,
     marginRight: 8,
   },
   addNewText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
-    color: '#D4AF37',
+    fontFamily: "Inter",
+    fontWeight: "400",
+    color: "#D4AF37",
     lineHeight: 20,
   },
   // Payment method item
   paymentItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   paymentItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
   },
   cardIconBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     flexShrink: 0,
   },
   paymentCardName: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 20,
   },
   paymentCardExpiry: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 16,
   },
   // Security banner
   securityBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   securityText: {
-    fontFamily: 'Inter',
-    fontWeight: '400',
+    fontFamily: "Inter",
+    fontWeight: "400",
     lineHeight: 16,
     flex: 1,
   },
