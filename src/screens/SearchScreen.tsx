@@ -1,18 +1,18 @@
-import React, { useState } from "react";
 import { useNavigation } from "@react-navigation/native";
+import React, { useState } from "react";
 import {
-    FlatList,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    useColorScheme,
-    useWindowDimensions,
-    View,
+  FlatList,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
@@ -60,8 +60,7 @@ const CATEGORIES = ["Women", "Men", "Accessories", "Shoes", "Bags"];
 
 export function SearchScreen() {
   const navigation = useNavigation<any>();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);

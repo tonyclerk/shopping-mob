@@ -139,7 +139,11 @@ export function AppNavigator() {
             component={HomeScreen}
             options={{ headerShown: false, headerBackVisible: false }}
           />
-          <Stack.Screen name="Search" component={SearchScreen} />
+          <Stack.Screen
+            name="Search"
+            component={SearchScreen}
+            options={{ headerShown: false }}
+          />
         </>
       ) : (
         <>

@@ -9,7 +9,10 @@ import {
     Text,
     View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 import { addToCart } from "../services/cartService";
 import {
@@ -17,7 +20,6 @@ import {
     isWishlisted,
     removeWishlistByProductId,
 } from "../services/wishlistService";
-
 const { width } = Dimensions.get("window");
 
 type Props = {
@@ -27,6 +29,7 @@ type Props = {
 
 const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const theme = {
     bg: isDark ? "#121212" : "#FFFFFF",
@@ -107,7 +110,9 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.imageContainer}>
+        <View
+          style={[styles.imageContainer, { marginTop: insets.top + 56 }]}
+        >
           <Image source={{ uri: resolvedImage }} style={styles.productImage} />
 
           <View
@@ -261,7 +266,7 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
         </View>
       </ScrollView>
 
-      <View style={styles.header}>
+      <View style={[styles.header, { top: insets.top + 10 }]}>
         <Pressable onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
@@ -311,7 +316,6 @@ const styles = StyleSheet.create({
 
   header: {
     position: "absolute",
-    top: 10,
     left: 20,
     right: 20,
     flexDirection: "row",
@@ -324,7 +328,6 @@ const styles = StyleSheet.create({
   },
 
   imageContainer: {
-    marginTop: 60,
     alignItems: "center",
   },
 

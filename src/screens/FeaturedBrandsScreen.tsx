@@ -45,6 +45,35 @@ interface Props {
   category?: string;
 }
 
+const GENDER_POSSESSIVE: Record<Gender, string> = {
+  Women: "Women's",
+  Men: "Men's",
+  Children: "Children's",
+};
+
+function getInitialFilters(category?: string): {
+  gender: Gender;
+  category: string;
+} {
+  if (!category) {
+    return { gender: "Women", category: "Shirts" };
+  }
+
+  const normalized = category.toLowerCase();
+  const gender = normalized.includes("women")
+    ? "Women"
+    : normalized.includes("men")
+      ? "Men"
+      : normalized.includes("child")
+        ? "Children"
+        : "Women";
+  const matchedCategory =
+    CATEGORIES.find((item) => normalized.includes(item.name.toLowerCase()))?.name ??
+    "Shirts";
+
+  return { gender, category: matchedCategory };
+}
+
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const GENDER_FILTERS = ["Women", "Men", "Children"] as const;
@@ -236,12 +265,17 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
   const navigation = useNavigation<any>();
   const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const initialFilters = getInitialFilters(category);
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
-  const [selectedGender, setSelectedGender] = useState<Gender>("Women");
-  const [selectedCategory, setSelectedCategory] = useState("Shirts");
+  const [selectedGender, setSelectedGender] = useState<Gender>(
+    initialFilters.gender,
+  );
+  const [selectedCategory, setSelectedCategory] = useState(
+    initialFilters.category,
+  );
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -258,6 +292,17 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
       p.gender?.toLowerCase() === "unisex";
     return categoryMatch && genderMatch;
   });
+
+  const sectionTitle =
+    selectedCategory === "All"
+      ? `${GENDER_POSSESSIVE[selectedGender]} Fashion`
+      : `${GENDER_POSSESSIVE[selectedGender]} ${selectedCategory}`;
+
+  const subtitleCategory =
+    selectedCategory === "All"
+      ? `${selectedGender.toLowerCase()}'s fashion`
+      : selectedCategory.toLowerCase();
+  const sectionSubtitle = `Discover our premium collection of ${subtitleCategory} from top brands`;
 
   // Pair products into rows of 2 for the grid
   const productRows: Product[][] = [];
@@ -316,7 +361,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
       {/* ── Scrollable content sits behind the fixed header ── */}
       <ScrollView
         contentContainerStyle={{
-          paddingTop: HEADER_HEIGHT + sh(20),
+          paddingTop: HEADER_HEIGHT + sh(34),
           paddingHorizontal: sw(15.99),
           paddingBottom: sh(30),
         }}
@@ -329,7 +374,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
             { fontSize: sw(24), color: isDark ? "#FFFFFF" : "#121212" },
           ]}
         >
-          Women&apos;s Shirts
+          {sectionTitle}
         </Text>
 
         <View style={{ height: sh(11.99) }} />
@@ -340,7 +385,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
             { fontSize: sw(14), color: isDark ? "#D1D5DB" : "#6A7282" },
           ]}
         >
-          Discover our premium collection of shirts from top
+          {sectionSubtitle}
         </Text>
 
         <View style={{ height: sh(12) }} />
@@ -451,7 +496,8 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
             styles.filtersContainer,
             {
               paddingHorizontal: sw(15.99),
-              paddingVertical: sh(15),
+              paddingTop: sh(15),
+              paddingBottom: sh(6),
             },
           ]}
         >
