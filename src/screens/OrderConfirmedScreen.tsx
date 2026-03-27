@@ -1,28 +1,23 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import {
-    Animated,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    useColorScheme,
-    useWindowDimensions,
-    View,
+  Animated,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-// Uncomment when using React Navigation:
-// import { useNavigation } from '@react-navigation/native';
-// import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
-// ─── Props ────────────────────────────────────────────────────────────────────
+import { useTheme } from "../context/ThemeContext";
 
 interface Props {
   orderNumber?: string;
   navigation?: {
     reset: (state: {
       index: number;
-      routes: Array<{ name: string; params?: object }>;
+      routes: { name: string; params?: object }[];
     }) => void;
   };
   route?: {
@@ -30,12 +25,7 @@ interface Props {
       orderNumber?: string;
     };
   };
-  // When using React Navigation:
-  // route: RouteProp<RootStackParamList, 'OrderConfirmed'>;
-  // navigation: NativeStackNavigationProp<RootStackParamList, 'OrderConfirmed'>;
 }
-
-// ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function OrderConfirmedScreen({
   orderNumber,
@@ -44,20 +34,17 @@ export default function OrderConfirmedScreen({
 }: Props) {
   const resolvedOrderNumber =
     route?.params?.orderNumber ?? orderNumber ?? "ORD-7782-XJ";
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
-  // ── Auto-dismiss toast after 3 seconds (mirrors Flutter's Future.delayed) ──
   const [showToast, setShowToast] = useState(true);
   const toastOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      // Fade out before hiding
       Animated.timing(toastOpacity, {
         toValue: 0,
         duration: 300,
@@ -66,10 +53,9 @@ export default function OrderConfirmedScreen({
     }, 3000);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [toastOpacity]);
 
-  const handleContinueShopping = () => {
-    // Navigates to Home and clears the stack — mirrors Flutter's pushAndRemoveUntil
+  const handleBackToHome = () => {
     navigation?.reset({ index: 0, routes: [{ name: "Home" }] });
   };
 
@@ -85,43 +71,55 @@ export default function OrderConfirmedScreen({
         backgroundColor={isDark ? "#121212" : "#F8FAFC"}
       />
 
-      {/* ── Back button (top-left) ── */}
       <View
-        style={[styles.backButtonWrapper, { left: sw(15.99), top: sh(20) }]}
+        style={[
+          styles.backButtonWrapper,
+          {
+            paddingHorizontal: sw(16),
+            paddingTop: sh(12),
+          },
+        ]}
       >
         <TouchableOpacity
-          onPress={handleContinueShopping}
-          style={styles.backButton}
+          onPress={handleBackToHome}
+          style={[
+            styles.backButton,
+            {
+              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+              borderColor: isDark ? "#374151" : "#E5E7EB",
+            },
+          ]}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          {/* Rotated arrow — mirrors Flutter's Transform.rotate(-90°) */}
+          <Ionicons
+            name="arrow-back"
+            size={18}
+            color={isDark ? "#F9FAFB" : "#111827"}
+          />
+          <View style={{ width: sw(8) }} />
           <Text
             style={[
-              styles.backArrow,
+              styles.backButtonText,
               {
-                fontSize: sw(16),
-                color: isDark ? "#9CA3AF" : "#6A7282",
-                transform: [{ rotate: "-90deg" }],
+                fontSize: sw(14),
+                color: isDark ? "#F9FAFB" : "#111827",
               },
             ]}
           >
-            ↓
+            Back to Home
           </Text>
-          <View style={{ width: sw(4) }} />
         </TouchableOpacity>
       </View>
 
-      {/* ── Main content ── */}
       <View
         style={[
           styles.mainContent,
           {
             left: sw(48),
-            top: sh(162.64),
+            top: sh(190),
           },
         ]}
       >
-        {/* Success icon */}
         <View
           style={[
             styles.successOuter,
@@ -150,7 +148,6 @@ export default function OrderConfirmedScreen({
 
         <View style={{ height: sh(20) }} />
 
-        {/* "Order Confirmed!" title */}
         <View
           style={{
             width: sw(334.13),
@@ -175,7 +172,6 @@ export default function OrderConfirmedScreen({
 
         <View style={{ height: sh(20) }} />
 
-        {/* Description paragraph */}
         <View style={{ width: sw(343), alignItems: "center" }}>
           <Text
             style={[
@@ -221,9 +217,8 @@ export default function OrderConfirmedScreen({
 
         <View style={{ height: sh(20) }} />
 
-        {/* Continue Shopping button */}
         <TouchableOpacity
-          onPress={handleContinueShopping}
+          onPress={handleBackToHome}
           style={[
             styles.ctaButton,
             {
@@ -244,10 +239,26 @@ export default function OrderConfirmedScreen({
             Continue Shopping
           </Text>
         </TouchableOpacity>
+
+        <View style={{ height: sh(14) }} />
+
+        <TouchableOpacity
+          onPress={handleBackToHome}
+          style={styles.secondaryAction}
+          activeOpacity={0.75}
+        >
+          <Text
+            style={[
+              styles.secondaryActionText,
+              { fontSize: sw(16), color: isDark ? "#D1D5DB" : "#4A5565" },
+            ]}
+          >
+            Back to Home
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      {/* ── Toast notification ── */}
-      {showToast && (
+      {showToast ? (
         <Animated.View
           style={[
             styles.toast,
@@ -265,7 +276,7 @@ export default function OrderConfirmedScreen({
             },
           ]}
         >
-          <Text style={{ fontSize: sw(18), color: "#171717" }}>✅</Text>
+          <Text style={{ fontSize: sw(18), color: "#00A63E" }}>✓</Text>
           <View style={{ width: sw(9) }} />
           <Text
             style={[
@@ -276,38 +287,35 @@ export default function OrderConfirmedScreen({
             Order placed successfully!
           </Text>
         </Animated.View>
-      )}
+      ) : null}
     </SafeAreaView>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  // Back button
   backButtonWrapper: {
-    position: "absolute",
-    zIndex: 10,
     flexDirection: "row",
     alignItems: "center",
   },
   backButton: {
     flexDirection: "row",
     alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  backArrow: {
-    fontWeight: "400",
-    display: "flex",
+  backButtonText: {
+    fontFamily: "Arial",
+    fontWeight: "600",
   },
-  // Main content — absolutely positioned to match Flutter's Positioned
   mainContent: {
     position: "absolute",
     alignItems: "center",
   },
-  // Success icon
   successOuter: {
     backgroundColor: "#F0FDF4",
     alignItems: "center",
@@ -318,7 +326,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Text
   confirmedTitle: {
     fontFamily: "Times New Roman",
     fontWeight: "700",
@@ -337,7 +344,6 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     textAlign: "center",
   },
-  // CTA button
   ctaButton: {
     alignItems: "center",
     justifyContent: "center",
@@ -348,7 +354,15 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     textAlign: "center",
   },
-  // Toast
+  secondaryAction: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryActionText: {
+    fontFamily: "Arial",
+    fontWeight: "600",
+    textAlign: "center",
+  },
   toast: {
     position: "absolute",
     flexDirection: "row",

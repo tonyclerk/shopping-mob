@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { calculateOrderPricing } from '../utils/orderPricing.ts';
 import { CartItem } from './CartScreen';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -26,6 +27,9 @@ type CheckoutScreenProps = {
     params?: {
       cartItems?: CartItem[];
       subtotal?: number;
+      shippingCost?: number;
+      tax?: number;
+      total?: number;
     };
   };
 };
@@ -81,10 +85,10 @@ export function CheckoutScreen({ navigation, route }: CheckoutScreenProps) {
 
   const cartItems = route?.params?.cartItems ?? MOCK_ITEMS;
   const subtotal  = route?.params?.subtotal  ?? cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
-
-  const SHIPPING = 25;
-  const tax      = subtotal * 0.08;
-  const total    = subtotal + SHIPPING + tax;
+  const pricingSummary = calculateOrderPricing(subtotal);
+  const SHIPPING = route?.params?.shippingCost ?? pricingSummary.shippingCost;
+  const tax = route?.params?.tax ?? pricingSummary.tax;
+  const total = route?.params?.total ?? pricingSummary.total;
 
   // Form state
   const [form, setForm] = useState({
@@ -207,7 +211,13 @@ export function CheckoutScreen({ navigation, route }: CheckoutScreenProps) {
             activeOpacity={0.85}
             onPress={() =>
               navigation &&
-              navigation.navigate('Payment', { cartItems, subtotal })
+              navigation.navigate('Payment', {
+                cartItems,
+                subtotal,
+                shippingCost: SHIPPING,
+                tax,
+                total,
+              })
             }
           >
             <Text style={[styles.continueBtnText, { color: t.continueText }]}>

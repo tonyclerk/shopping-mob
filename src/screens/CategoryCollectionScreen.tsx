@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
     ActivityIndicator,
@@ -16,6 +16,10 @@ import { ProductCard } from "../components/ProductCard";
 import { SubcategoryButton } from "../components/SubcategoryButton";
 import { useTheme } from "../context/ThemeContext";
 import { db } from "../services/firebase";
+import {
+  productMatchesAnyKeyword,
+  productMatchesSelection,
+} from "../utils/productMatching";
 
 type CategoryChip = {
   name: string;
@@ -46,10 +50,6 @@ type Props = {
   emptyMessage: string;
 };
 
-const normalize = (value: unknown): string => {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
-};
-
 export default function CategoryCollectionScreen({
   navigation,
   title,
@@ -75,10 +75,9 @@ export default function CategoryCollectionScreen({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const keywords = categoryKeywords.map((value) => value.toLowerCase());
     const productsQuery = query(
       collection(db, "products"),
-      orderBy("createdAt", "desc"),
+      where("status", "==", "live"),
     );
 
     const unsub = onSnapshot(
@@ -87,6 +86,10 @@ export default function CategoryCollectionScreen({
         const mapped = snapshot.docs
           .map((doc) => {
             const d = doc.data();
+            const createdAt =
+              typeof d.createdAt?.toMillis === "function"
+                ? d.createdAt.toMillis()
+                : 0;
             return {
               id: doc.id,
               sellerId: d.sellerId == null ? "" : String(d.sellerId),
@@ -104,15 +107,11 @@ export default function CategoryCollectionScreen({
               description: d.description == null ? "" : String(d.description),
               category: d.category ?? "",
               subcategory: d.subcategory ?? d.category ?? "",
+              createdAt,
             } as CategoryProduct;
           })
-          .filter((item) => {
-            const category = normalize(item.category);
-            const subcategory = normalize(item.subcategory);
-            return (
-              keywords.includes(category) || keywords.includes(subcategory)
-            );
-          });
+          .sort((a, b) => (b as CategoryProduct & { createdAt?: number }).createdAt! - (a as CategoryProduct & { createdAt?: number }).createdAt!)
+          .filter((item) => productMatchesAnyKeyword(item, categoryKeywords));
 
         setProducts(mapped);
         setLoading(false);
@@ -138,7 +137,7 @@ export default function CategoryCollectionScreen({
     const filtered = products.filter((item) => {
       if (
         selectedSubcategory !== "All" &&
-        normalize(item.subcategory) !== selectedSubcategory.toLowerCase()
+        !productMatchesSelection(item, selectedSubcategory)
       ) {
         return false;
       }

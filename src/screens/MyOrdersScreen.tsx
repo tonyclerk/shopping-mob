@@ -1,111 +1,97 @@
+import { useNavigation } from "@react-navigation/native";
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import {
+  Image,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   useWindowDimensions,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 import { auth, db } from "../services/firebase";
 
-// Uncomment when using React Navigation:
-import { useNavigation } from "@react-navigation/native";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+type OrderStatus = "Placed" | "Processing" | "Shipped" | "Delivered";
 
 interface OrderData {
   orderId: string;
   orderNumber: string;
   date: string;
   price: number;
-  status: "Processing" | "Shipped" | "Delivered";
+  status: OrderStatus;
   statusColor: string;
   statusBgColor: string;
   statusBorderColor: string;
   productCount: number;
+  previewImages: string[];
 }
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
-
-// const ORDERS: OrderData[] = [
-//   {
-//     orderNumber: 'ORD-7782-XJ',
-//     date: 'Jan 12, 2024',
-//     price: 350.0,
-//     status: 'Processing',
-//     statusColor: '#155DFC',
-//     statusBgColor: '#EFF6FF',
-//     statusBorderColor: '#DBEAFE',
-//     productCount: 2,
-//   },
-//   {
-//     orderNumber: 'ORD-9921-MC',
-//     date: 'Dec 28, 2023',
-//     price: 1250.0,
-//     status: 'Shipped',
-//     statusColor: '#F54900',
-//     statusBgColor: '#FFF7ED',
-//     statusBorderColor: '#FFEDD4',
-//     productCount: 1,
-//   },
-//   {
-//     orderNumber: 'ORD-1102-AB',
-//     date: 'Nov 15, 2023',
-//     price: 89.0,
-//     status: 'Delivered',
-//     statusColor: '#00A63E',
-//     statusBgColor: '#F0FDF4',
-//     statusBorderColor: '#DCFCE7',
-//     productCount: 3,
-//   },
-// ];
-
-// Status icon map (emoji → replace with react-native-vector-icons if needed)
-const STATUS_EMOJI: Record<string, string> = {
-  Processing: "🔄",
-  Shipped: "🚚",
-  Delivered: "✅",
+const STATUS_EMOJI: Record<OrderStatus, string> = {
+  Placed: "P",
+  Processing: "R",
+  Shipped: "S",
+  Delivered: "D",
 };
 
-// ─── Screen ───────────────────────────────────────────────────────────────────
+function normalizeStatus(status: string): OrderStatus {
+  const value = status.trim().toLowerCase();
+  if (value === "pending") return "Processing";
+  if (value === "accepted") return "Processing";
+  if (value === "placed") return "Placed";
+  if (value === "delivered") return "Delivered";
+  if (value === "shipped") return "Shipped";
+  if (value === "processing") return "Processing";
+  return "Processing";
+}
+
+function getStatusColors(status: OrderStatus) {
+  if (status === "Delivered") {
+    return {
+      statusColor: "#00A63E",
+      statusBgColor: "#F0FDF4",
+      statusBorderColor: "#DCFCE7",
+    };
+  }
+
+  if (status === "Shipped") {
+    return {
+      statusColor: "#F54900",
+      statusBgColor: "#FFF7ED",
+      statusBorderColor: "#FFEDD4",
+    };
+  }
+
+  if (status === "Processing") {
+    return {
+      statusColor: "#155DFC",
+      statusBgColor: "#EFF6FF",
+      statusBorderColor: "#DBEAFE",
+    };
+  }
+
+  return {
+    statusColor: "#7C3AED",
+    statusBgColor: "#F5F3FF",
+    statusBorderColor: "#E9D5FF",
+  };
+}
 
 export function MyOrdersScreen() {
   const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const navigation = useNavigation<any>();
+  const [orders, setOrders] = useState<OrderData[]>([]);
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
-  const navigation = useNavigation<any>();
-
-  const handleViewDetails = (order: OrderData) => {
-    navigation.navigate("OrderDetail", {
-      orderId: order.orderId,
-      orderNumber: order.orderNumber,
-      date: order.date,
-      price: order.price,
-      status: order.status,
-    });
-  };
-
-  const [orders, setOrders] = useState<OrderData[]>([]);
 
   useEffect(() => {
     fetchOrders();
   }, []);
-
-  function normalizeStatus(
-    status: string,
-  ): "Processing" | "Shipped" | "Delivered" {
-    const value = status.toLowerCase();
-    if (value === "delivered") return "Delivered";
-    if (value === "shipped") return "Shipped";
-    return "Processing";
-  }
 
   async function fetchOrders() {
     const user = auth.currentUser;
@@ -118,40 +104,44 @@ export function MyOrdersScreen() {
 
     const snapshot = await getDocs(ordersRef);
 
-    const data: OrderData[] = snapshot.docs.map((doc) => {
-      const d: any = doc.data();
-      const normalizedStatus = normalizeStatus(d.status ?? "Processing");
+    const data: OrderData[] = snapshot.docs.map((docSnapshot) => {
+      const raw: any = docSnapshot.data();
+      const status = normalizeStatus(String(raw.status ?? "placed"));
+      const previewImages = Array.isArray(raw.items)
+        ? raw.items
+            .map((item: any) => String(item?.image ?? "").trim())
+            .filter((image: string) => image.length > 0)
+            .slice(0, 3)
+        : [];
 
       return {
-        orderId: doc.id,
-        orderNumber: d.orderNumber ?? doc.id.slice(0, 10).toUpperCase(),
-        date: d.createdAt?.toDate?.().toLocaleDateString() ?? "Recently",
-        price: d.total ?? 0,
-        status: normalizedStatus,
-        statusColor:
-          normalizedStatus === "Delivered"
-            ? "#00A63E"
-            : normalizedStatus === "Shipped"
-              ? "#F54900"
-              : "#155DFC",
-        statusBgColor:
-          normalizedStatus === "Delivered"
-            ? "#F0FDF4"
-            : normalizedStatus === "Shipped"
-              ? "#FFF7ED"
-              : "#EFF6FF",
-        statusBorderColor:
-          normalizedStatus === "Delivered"
-            ? "#DCFCE7"
-            : normalizedStatus === "Shipped"
-              ? "#FFEDD4"
-              : "#DBEAFE",
-        productCount: d.items?.length ?? 1,
+        orderId: docSnapshot.id,
+        orderNumber:
+          String(raw.orderNumber ?? "").trim() ||
+          docSnapshot.id.slice(0, 10).toUpperCase(),
+        date: raw.createdAt?.toDate?.().toLocaleDateString() ?? "Recently",
+        price: Number(
+          raw.total ??
+            Number(raw.subtotal ?? 0) +
+              Number(raw.shippingCost ?? 0) +
+              Number(raw.tax ?? 0),
+        ),
+        status,
+        ...getStatusColors(status),
+        productCount: Array.isArray(raw.items) ? raw.items.length : 1,
+        previewImages,
       };
     });
 
     setOrders(data);
   }
+
+  const handleViewDetails = (order: OrderData) => {
+    navigation.navigate("OrderDetail", {
+      orderId: order.orderId,
+      orderNumber: order.orderNumber,
+    });
+  };
 
   return (
     <View
@@ -162,7 +152,6 @@ export function MyOrdersScreen() {
         backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
-      {/* ── Header (SafeArea top only) ── */}
       <SafeAreaView
         style={[
           styles.headerSafeArea,
@@ -201,7 +190,7 @@ export function MyOrdersScreen() {
                 color: isDark ? "#F9FAFB" : "#000000",
               }}
             >
-              ←
+              {"<"}
             </Text>
           </TouchableOpacity>
 
@@ -218,7 +207,6 @@ export function MyOrdersScreen() {
         </View>
       </SafeAreaView>
 
-      {/* ── Orders list ── */}
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: sw(15.99),
@@ -228,7 +216,7 @@ export function MyOrdersScreen() {
         showsVerticalScrollIndicator={false}
       >
         {orders.map((order, index) => (
-          <View key={order.orderNumber}>
+          <View key={order.orderId}>
             <OrderCard
               order={order}
               sw={sw}
@@ -236,17 +224,15 @@ export function MyOrdersScreen() {
               isDark={isDark}
               onViewDetails={() => handleViewDetails(order)}
             />
-            {index < orders.length - 1 && (
+            {index < orders.length - 1 ? (
               <View style={{ height: sh(23.99) }} />
-            )}
+            ) : null}
           </View>
         ))}
       </ScrollView>
     </View>
   );
 }
-
-// ─── OrderCard ────────────────────────────────────────────────────────────────
 
 interface OrderCardProps {
   order: OrderData;
@@ -257,20 +243,9 @@ interface OrderCardProps {
 }
 
 function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
-  const {
-    orderNumber,
-    date,
-    price,
-    status,
-    statusColor,
-    statusBgColor,
-    statusBorderColor,
-    productCount,
-  } = order;
-
-  // Stacked avatar strip width: 1 item = 40, 2 = 68, 3 = 96 (matches Flutter logic)
+  const avatarCount = Math.min(order.productCount, 3);
   const avatarStripWidth =
-    productCount === 1 ? sw(39.99) : productCount === 2 ? sw(67.99) : sw(95.99);
+    avatarCount <= 1 ? sw(39.99) : avatarCount === 2 ? sw(67.99) : sw(95.99);
 
   return (
     <View
@@ -286,9 +261,7 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
         },
       ]}
     >
-      {/* ── Order header row ── */}
       <View style={styles.cardHeaderRow}>
-        {/* Left: order number + status badge + date */}
         <View style={{ flex: 1, marginRight: sw(8) }}>
           <View style={styles.orderNumberRow}>
             <Text
@@ -298,35 +271,34 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
               ]}
               numberOfLines={1}
             >
-              {orderNumber}
+              {order.orderNumber}
             </Text>
 
             <View style={{ width: sw(7.99) }} />
 
-            {/* Status badge */}
             <View
               style={[
                 styles.statusBadge,
                 {
                   height: sh(22.18),
                   paddingHorizontal: sw(9),
-                  backgroundColor: statusBgColor,
-                  borderColor: statusBorderColor,
+                  backgroundColor: order.statusBgColor,
+                  borderColor: order.statusBorderColor,
                   borderRadius: 8,
                 },
               ]}
             >
-              <Text style={{ fontSize: sw(11), color: statusColor }}>
-                {STATUS_EMOJI[status]}
+              <Text style={{ fontSize: sw(11), color: order.statusColor }}>
+                {STATUS_EMOJI[order.status]}
               </Text>
               <View style={{ width: sw(4) }} />
               <Text
                 style={[
                   styles.statusText,
-                  { fontSize: sw(12), color: statusColor },
+                  { fontSize: sw(12), color: order.statusColor },
                 ]}
               >
-                {status}
+                {order.status}
               </Text>
             </View>
           </View>
@@ -339,35 +311,32 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
               { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#6A7282" },
             ]}
           >
-            {date}
+            {order.date}
           </Text>
         </View>
 
-        {/* Right: price */}
         <Text
           style={[
             styles.price,
             { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#111827" },
           ]}
         >
-          ${price.toFixed(2)}
+          ${order.price.toFixed(2)}
         </Text>
       </View>
 
       <View style={{ height: sh(15.99) }} />
 
-      {/* ── Bottom row: product avatars + view details ── */}
       <View style={styles.cardFooterRow}>
-        {/* Stacked avatar circles */}
         <View style={{ width: avatarStripWidth, height: sw(39.99) }}>
-          {Array.from({ length: productCount }).map((_, i) => (
+          {Array.from({ length: avatarCount }).map((_, index) => (
             <View
-              key={i}
+              key={index}
               style={[
                 styles.avatarOuter,
                 {
                   position: "absolute",
-                  left: i * sw(28),
+                  left: index * sw(28),
                   width: sw(39.99),
                   height: sw(39.99),
                   borderRadius: sw(39.99) / 2,
@@ -384,14 +353,21 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
                   },
                 ]}
               >
-                {/* Replace with <Image> when real assets are available */}
-                <Text style={{ fontSize: sw(16) }}>👕</Text>
+                {order.previewImages[index] ? (
+                  <Image
+                    source={{ uri: order.previewImages[index] }}
+                    style={styles.avatarImage}
+                  />
+                ) : (
+                  <Text style={{ fontSize: sw(12), color: "#6B7280" }}>
+                    IMG
+                  </Text>
+                )}
               </View>
             </View>
           ))}
         </View>
 
-        {/* View Details button */}
         <TouchableOpacity
           onPress={onViewDetails}
           style={[
@@ -417,19 +393,15 @@ function OrderCard({ order, sw, sh, isDark, onViewDetails }: OrderCardProps) {
         </TouchableOpacity>
       </View>
 
-      {/* Bottom padding strip (mirrors Flutter's paddingBottom: 1.1) */}
       <View style={{ height: 1.1 }} />
     </View>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  // Header
   headerSafeArea: {
     borderBottomWidth: 1.1,
   },
@@ -446,7 +418,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 28,
   },
-  // Order card
   card: {
     borderWidth: 1.1,
     shadowColor: "#000",
@@ -491,14 +462,12 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     flexShrink: 0,
   },
-  // Footer row
   cardFooterRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingBottom: 16,
   },
-  // Avatars
   avatarOuter: {
     borderWidth: 1.1,
     padding: 1.1,
@@ -509,7 +478,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  // View details
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+  },
   viewDetailsButton: {
     borderWidth: 1.1,
     alignItems: "center",

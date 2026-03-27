@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
     Dimensions,
@@ -84,6 +85,7 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const [selectedColor, setSelectedColor] = useState("Beige");
   const [selectedSize, setSelectedSize] = useState("M");
   const [wishlisted, setWishlisted] = useState(false);
+  const [showFloatingCartButton, setShowFloatingCartButton] = useState(false);
 
   useEffect(() => {
     const loadWishlistState = async () => {
@@ -109,7 +111,12 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingBottom: showFloatingCartButton ? insets.bottom + 100 : 40,
+        }}
+      >
         <View
           style={[styles.imageContainer, { marginTop: insets.top + 56 }]}
         >
@@ -245,8 +252,8 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                   color: selectedColor,
                   size: selectedSize,
                 });
-
-                navigation.navigate("Cart");
+                await Haptics.selectionAsync();
+                setShowFloatingCartButton(true);
               } catch (error) {
                 console.log("Add to cart failed:", error);
               }
@@ -305,6 +312,25 @@ const ProductDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           </Pressable>
         </View>
       </View>
+
+      {showFloatingCartButton ? (
+        <Pressable
+          style={[
+            styles.floatingCartButton,
+            {
+              bottom: insets.bottom + 20,
+              backgroundColor: theme.buttonBg,
+            },
+          ]}
+          onPress={() => navigation.navigate("Cart")}
+        >
+          <Ionicons
+            name="bag-handle-outline"
+            size={24}
+            color={theme.buttonText}
+          />
+        </Pressable>
+      ) : null}
     </SafeAreaView>
   );
 };
@@ -482,6 +508,21 @@ const styles = StyleSheet.create({
 
   addToCartText: {
     fontWeight: "600",
+  },
+
+  floatingCartButton: {
+    position: "absolute",
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 10,
   },
 
   sectionTitle: {

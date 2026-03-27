@@ -19,10 +19,12 @@ import HomeScreen from "../screens/HomeScreen";
 import LiveChatScreen from "../screens/LiveChatScreen";
 import { LoginScreen } from "../screens/LoginScreen";
 import MenCollectionScreen from "../screens/MenCollectionScreen";
+import MonthlyOffersScreen from "../screens/MonthlyOffersScreen";
 import { MyOrdersScreen } from "../screens/MyOrdersScreen";
 import { NotificationsListScreen } from "../screens/NotificationsListScreen";
 import { NotificationsScreen } from "../screens/NotificationsScreen";
 import OrderConfirmedScreen from "../screens/OrderConfirmedScreen";
+import OfferCollectionScreen from "../screens/OfferCollectionScreen";
 import { OrderDetailScreen } from "../screens/OrderDetailScreen";
 import { PaymentMethodsScreen } from "../screens/PaymentMethodsScreen";
 import { PaymentScreen } from "../screens/PaymentScreen";
@@ -75,8 +77,24 @@ export type RootStackParamList = {
   };
   Wishlist: undefined;
   Cart: undefined;
-  Checkout: { cartItems?: CartItemParam[]; subtotal?: number } | undefined;
-  Payment: { cartItems?: CartItemParam[]; subtotal?: number } | undefined;
+  Checkout:
+    | {
+        cartItems?: CartItemParam[];
+        subtotal?: number;
+        shippingCost?: number;
+        tax?: number;
+        total?: number;
+      }
+    | undefined;
+  Payment:
+    | {
+        cartItems?: CartItemParam[];
+        subtotal?: number;
+        shippingCost?: number;
+        tax?: number;
+        total?: number;
+      }
+    | undefined;
   OrderConfirmed: { orderNumber?: string } | undefined;
   MyOrders: undefined;
   OrderDetail:
@@ -111,7 +129,20 @@ export type RootStackParamList = {
   HelpSupport: undefined;
   LiveChat: undefined;
   EmailUs: undefined;
-  FeaturedBrands: undefined;
+  FeaturedBrands:
+    | {
+        category?: string;
+        brand?: string;
+        headerTitle?: string;
+        view?: "brands" | "products";
+      }
+    | undefined;
+  OfferCollection:
+    | {
+        offerKey: "handbags" | "footwear" | "watches" | "mens-suits";
+      }
+    | undefined;
+  MonthlyOffers: undefined;
   PrivacyPolicy: undefined;
   TermsOfService: undefined;
 };
@@ -312,6 +343,16 @@ export function AppNavigator() {
       <Stack.Screen
         name="FeaturedBrands"
         component={FeaturedBrandsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="OfferCollection"
+        component={OfferCollectionScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="MonthlyOffers"
+        component={MonthlyOffersScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen

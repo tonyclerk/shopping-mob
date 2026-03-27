@@ -1,14 +1,28 @@
-import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 
 export const getProducts = async () => {
-  const q = query(collection(db, "products"), orderBy("createdAt", "desc"));
+  const q = query(
+    collection(db, "products"),
+    where("status", "==", "live"),
+  );
   const snapshot = await getDocs(q);
 
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
+  return snapshot.docs
+    .map((doc) => {
+      const data = doc.data();
+      const createdAt =
+        typeof data.createdAt?.toMillis === "function"
+          ? data.createdAt.toMillis()
+          : 0;
+
+      return {
+        id: doc.id,
+        ...data,
+        createdAt,
+      };
+    })
+    .sort((a, b) => b.createdAt - a.createdAt);
 };
 
 export type FirestoreProduct = {
@@ -86,8 +100,20 @@ export const getWomenProducts = async (): Promise<FirestoreProduct[]> => {
   const productsRef = collection(db, "products");
 
   const [categorySnapshot, genderSnapshot] = await Promise.all([
-    getDocs(query(productsRef, where("category", "==", "Women"))),
-    getDocs(query(productsRef, where("gender", "==", "Women"))),
+    getDocs(
+      query(
+        productsRef,
+        where("status", "==", "live"),
+        where("category", "==", "Women"),
+      ),
+    ),
+    getDocs(
+      query(
+        productsRef,
+        where("status", "==", "live"),
+        where("gender", "==", "Women"),
+      ),
+    ),
   ]);
 
   const mapById = new Map<string, FirestoreProduct>();

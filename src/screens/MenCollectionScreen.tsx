@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import { ProductCard } from "../components/ProductCard";
 import { SubcategoryButton } from "../components/SubcategoryButton";
 import { useTheme } from "../context/ThemeContext";
 import { categories } from "../data/menData"; // only categories, not products
+import { productMatchesSelection } from "../utils/productMatching";
 
 const MenCollectionScreen = ({ navigation }: any) => {
   const { isDark } = useTheme();
@@ -59,7 +60,7 @@ const MenCollectionScreen = ({ navigation }: any) => {
   useEffect(() => {
     const productsQuery = query(
       collection(db, "products"),
-      orderBy("createdAt", "desc"),
+      where("status", "==", "live"),
     );
 
     const unsub = onSnapshot(
@@ -68,6 +69,10 @@ const MenCollectionScreen = ({ navigation }: any) => {
         const menProducts = snapshot.docs
           .map((doc) => {
             const d = doc.data();
+            const createdAt =
+              typeof d.createdAt?.toMillis === "function"
+                ? d.createdAt.toMillis()
+                : 0;
             return {
               id: doc.id,
               sellerId: d.sellerId == null ? "" : String(d.sellerId),
@@ -87,8 +92,10 @@ const MenCollectionScreen = ({ navigation }: any) => {
               subcategory: d.subcategory ?? d.category ?? "",
               gender:
                 d.gender ?? d.department ?? d.targetAudience ?? d.sex ?? "",
+              createdAt,
             };
           })
+          .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
           .filter(
             (item) =>
               isClothingCategory(item.category) && isMenValue(item.gender),
@@ -126,7 +133,7 @@ const MenCollectionScreen = ({ navigation }: any) => {
   const visibleProducts = sortedProducts.filter((p) => {
     if (
       selectedSubcategory !== "All" &&
-      (p.subcategory ?? "").toLowerCase() !== selectedSubcategory.toLowerCase()
+      !productMatchesSelection(p, selectedSubcategory)
     )
       return false;
     if (activeFilters.includes("Highly Rated") && p.rating < 4.5) return false;

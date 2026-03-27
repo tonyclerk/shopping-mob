@@ -1,22 +1,22 @@
 import React, { useState } from "react";
 import {
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    useColorScheme,
-    useWindowDimensions,
-    View,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 import { placeOrder } from "../services/orderService";
+import { calculateOrderPricing } from "../utils/orderPricing.ts";
 import { CartItem } from "./CartScreen";
-
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
 // import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,6 +33,9 @@ type PaymentScreenProps = {
     params?: {
       cartItems?: CartItem[];
       subtotal?: number;
+      shippingCost?: number;
+      tax?: number;
+      total?: number;
     };
   };
 };
@@ -41,8 +44,6 @@ type PaymentMethod = "Credit Card" | "PayPal";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const SHIPPING_COST = 25.0;
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
@@ -50,8 +51,8 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
   const subtotal =
     route?.params?.subtotal ??
     cartItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const pricingSummary = calculateOrderPricing(subtotal);
+  const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const sw = (v: number) => v * (screenWidth / 440);
@@ -64,8 +65,9 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
   const [cvc, setCvc] = useState("123");
   const [cardHolder, setCardHolder] = useState("John Doe");
 
-  const estimatedTax = subtotal * 0.08;
-  const total = subtotal + SHIPPING_COST + estimatedTax;
+  const shippingCost = route?.params?.shippingCost ?? pricingSummary.shippingCost;
+  const estimatedTax = route?.params?.tax ?? pricingSummary.tax;
+  const total = route?.params?.total ?? pricingSummary.total;
 
   const handlePay = () => {
     // Mirrors Flutter's _showSuccessDialog → pushAndRemoveUntil to OrderConfirmedScreen
@@ -75,7 +77,12 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
 
   const handlePaymentSuccess = async () => {
     try {
-      await placeOrder({});
+      await placeOrder({
+        subtotal,
+        shippingCost,
+        tax: estimatedTax,
+        total,
+      });
       navigation?.replace("OrderConfirmed");
     } catch (err) {
       console.log(err);
@@ -396,7 +403,7 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
             <View style={{ height: sh(11.99) }} />
             <PriceRow
               label="Shipping"
-              amount={SHIPPING_COST}
+              amount={shippingCost}
               isTotal={false}
               sw={sw}
               isDark={isDark}

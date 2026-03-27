@@ -63,7 +63,7 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { isDark } = useTheme();
   const t = getTheme(isDark);
   const user = auth.currentUser;
-  const [stats, setStats] = useState({ orders: 0, wishlist: 0 });
+  const [stats, setStats] = useState({ orders: 0, wishlist: 0, activeOrders: 0 });
   const displayName = user?.displayName ?? "Guest";
   const memberSince = user?.metadata?.creationTime
     ? new Date(user.metadata.creationTime).getFullYear()
@@ -76,7 +76,7 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
     const loadStats = async () => {
       if (!user) {
         if (isMounted) {
-          setStats({ orders: 0, wishlist: 0 });
+          setStats({ orders: 0, wishlist: 0, activeOrders: 0 });
         }
         return;
       }
@@ -87,10 +87,22 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
           getDocs(collection(db, "users", user.uid, "wishlist")),
         ]);
 
+        const activeOrders = ordersSnapshot.docs.filter((docSnapshot) => {
+          const raw: any = docSnapshot.data();
+          const status = String(raw?.status ?? "").trim().toLowerCase();
+
+          return (
+            status !== "delivered" &&
+            status !== "cancelled" &&
+            status !== "canceled"
+          );
+        }).length;
+
         if (isMounted) {
           setStats({
             orders: ordersSnapshot.size,
             wishlist: wishlistSnapshot.size,
+            activeOrders,
           });
         }
       } catch (error) {
@@ -282,7 +294,9 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
             icon="bag-outline"
             title="My Orders"
             subtitle="Track & manage orders"
-            badge="2 Active"
+            badge={
+              stats.activeOrders > 0 ? `${stats.activeOrders} Active` : undefined
+            }
             onTap={() => navigation && navigation.navigate("MyOrders")}
           />
           <View style={{ height: 12 }} />

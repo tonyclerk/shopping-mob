@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
     ActivityIndicator,
@@ -17,6 +17,10 @@ import { SubcategoryButton } from "../components/SubcategoryButton";
 import { useTheme } from "../context/ThemeContext";
 import { categories } from "../data/accessoriesData";
 import { db } from "../services/firebase";
+import {
+  productMatchesAnyKeyword,
+  productMatchesSelection,
+} from "../utils/productMatching";
 
 type AccessoriesProduct = {
   id: string;
@@ -40,6 +44,16 @@ const isAccessoryValue = (value: unknown): boolean => {
   return normalized === "accessories" || normalized === "accessory";
 };
 
+const ACCESSORY_SCREEN_KEYWORDS = [
+  "Accessories",
+  "Bags",
+  "Watches",
+  "Jewelry",
+  "Eyewear",
+  "Belts",
+  "Wallet",
+];
+
 const AccessoriesCollectionScreen = ({ navigation }: any) => {
   const { isDark } = useTheme();
   const theme = {
@@ -61,7 +75,7 @@ const AccessoriesCollectionScreen = ({ navigation }: any) => {
   useEffect(() => {
     const productsQuery = query(
       collection(db, "products"),
-      orderBy("createdAt", "desc"),
+      where("status", "==", "live"),
     );
 
     const unsub = onSnapshot(
@@ -70,6 +84,10 @@ const AccessoriesCollectionScreen = ({ navigation }: any) => {
         const accessoriesProducts = snapshot.docs
           .map((doc) => {
             const d = doc.data();
+            const createdAt =
+              typeof d.createdAt?.toMillis === "function"
+                ? d.createdAt.toMillis()
+                : 0;
 
             return {
               id: doc.id,
@@ -90,12 +108,15 @@ const AccessoriesCollectionScreen = ({ navigation }: any) => {
               subcategory: d.subcategory ?? d.category ?? "",
               gender:
                 d.gender ?? d.department ?? d.targetAudience ?? d.sex ?? "",
+              createdAt,
             } as AccessoriesProduct;
           })
+          .sort((a, b) => (b as AccessoriesProduct & { createdAt?: number }).createdAt! - (a as AccessoriesProduct & { createdAt?: number }).createdAt!)
           .filter(
             (item) =>
               isAccessoryValue(item.category) ||
-              isAccessoryValue(item.subcategory),
+              isAccessoryValue(item.subcategory) ||
+              productMatchesAnyKeyword(item, ACCESSORY_SCREEN_KEYWORDS),
           );
 
         setProducts(accessoriesProducts);
@@ -122,8 +143,7 @@ const AccessoriesCollectionScreen = ({ navigation }: any) => {
     const filtered = products.filter((item) => {
       if (
         selectedSubcategory !== "All" &&
-        (item.subcategory ?? "").toLowerCase() !==
-          selectedSubcategory.toLowerCase()
+        !productMatchesSelection(item, selectedSubcategory)
       ) {
         return false;
       }

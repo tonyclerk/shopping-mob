@@ -1,5 +1,6 @@
-import React, { useState } from "react";
 import { useNavigation } from "@react-navigation/native";
+import { collection, getDocs, orderBy, query } from "firebase/firestore";
+import React, { useEffect, useState } from "react";
 import {
   ScrollView,
   StatusBar,
@@ -11,11 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
-
-// Uncomment when using React Navigation:
-// import { useNavigation } from '@react-navigation/native';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+import { auth, db } from "../services/firebase";
 
 type FilterType = "all" | "unread";
 
@@ -26,35 +23,17 @@ interface Notification {
   time: string;
   isRead: boolean;
   type: string;
-  emoji: string; // replaces IconData
+  emoji: string;
   iconBg: string;
   iconColor: string;
-  hasImage: boolean; // replaces nullable image string
+  hasImage: boolean;
   actionLabel: string | null;
 }
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
-
-// Emoji stand-ins for Flutter's IconData.
-// Swap with react-native-vector-icons (MaterialIcons) for pixel-perfect icons:
-//   local_shipping → 🚚, local_offer → 🏷️, favorite → ❤️, star → ⭐, waving_hand → 👋
-const NOTIFICATIONS: Notification[] = [
+const STATIC_NOTIFICATIONS: Notification[] = [
   {
-    id: 1,
-    title: "Order Delivered",
-    message: "Your Velvet Evening Dress has been delivered successfully.",
-    time: "2 hours ago",
-    isRead: false,
-    type: "order",
-    emoji: "🚚",
-    iconBg: "#DBEAFE",
-    iconColor: "#155DFC",
-    hasImage: true,
-    actionLabel: "Rate Now",
-  },
-  {
-    id: 2,
-    title: "Flash Sale Alert! 🔥",
+    id: 1001,
+    title: "Flash Sale Alert! Fire",
     message: "Get up to 60% off on Designer Handbags. Limited time only!",
     time: "4 hours ago",
     isRead: false,
@@ -62,38 +41,11 @@ const NOTIFICATIONS: Notification[] = [
     emoji: "🏷️",
     iconBg: "rgba(212,175,55,0.2)",
     iconColor: "#D4AF37",
-    hasImage: true,
+    hasImage: false,
     actionLabel: "Shop Now",
   },
   {
-    id: 3,
-    title: "Order Shipped",
-    message:
-      "Your Leather Crossbody Bag is on the way. Expected delivery: Tomorrow",
-    time: "1 day ago",
-    isRead: true,
-    type: "order",
-    emoji: "🚚",
-    iconBg: "#DBEAFE",
-    iconColor: "#155DFC",
-    hasImage: true,
-    actionLabel: "Track Order",
-  },
-  {
-    id: 4,
-    title: "Item Back in Stock",
-    message: "Good news! The Gold Plated Necklace you liked is back in stock.",
-    time: "2 days ago",
-    isRead: true,
-    type: "stock",
-    emoji: "❤️",
-    iconBg: "#FFE2E2",
-    iconColor: "#E7000B",
-    hasImage: true,
-    actionLabel: "View Item",
-  },
-  {
-    id: 5,
+    id: 1002,
     title: "Exclusive Offer for You",
     message: "Enjoy 25% off on your next purchase. Use code: LUXE25",
     time: "3 days ago",
@@ -105,36 +57,83 @@ const NOTIFICATIONS: Notification[] = [
     hasImage: false,
     actionLabel: "Copy Code",
   },
-  {
-    id: 6,
-    title: "Review Reminder",
-    message: "How was your Classic Aviators? Share your thoughts!",
-    time: "4 days ago",
-    isRead: true,
-    type: "review",
-    emoji: "⭐",
-    iconBg: "#FEF9C2",
-    iconColor: "#D08700",
-    hasImage: true,
-    actionLabel: "Write Review",
-  },
-  {
-    id: 7,
-    title: "Welcome to LuxeWear!",
-    message:
-      "Discover premium fashion from top brands. Explore our collection.",
-    time: "1 week ago",
-    isRead: true,
-    type: "welcome",
-    emoji: "👋",
-    iconBg: "#F3F4F6",
-    iconColor: "#4A5565",
-    hasImage: false,
-    actionLabel: null,
-  },
 ];
 
-// ─── Screen ───────────────────────────────────────────────────────────────────
+function normalizeStatus(status: string): string {
+  const value = status.trim().toLowerCase();
+  if (value === "pending") return "Processing";
+  if (value === "accepted") return "Processing";
+  if (value === "placed") return "Placed";
+  if (value === "delivered") return "Delivered";
+  if (value === "shipped") return "Shipped";
+  if (value === "processing") return "Processing";
+  return "Processing";
+}
+
+function formatRelativeTime(date?: Date): string {
+  if (!date) return "Recently";
+
+  const diffMs = Date.now() - date.getTime();
+  const minutes = Math.max(1, Math.floor(diffMs / (1000 * 60)));
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+
+  const weeks = Math.floor(days / 7);
+  return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
+}
+
+function getOrderActionLabel(status: string): string {
+  if (status === "Delivered") return "Rate Now";
+  if (status === "Shipped") return "Track Order";
+  return "View Order";
+}
+
+async function fetchOrderNotifications(): Promise<Notification[]> {
+  const user = auth.currentUser;
+  if (!user) {
+    return [];
+  }
+
+  const ordersRef = query(
+    collection(db, "users", user.uid, "orders"),
+    orderBy("createdAt", "desc"),
+  );
+  const snapshot = await getDocs(ordersRef);
+
+  return snapshot.docs.map((docSnapshot, index) => {
+    const raw: any = docSnapshot.data();
+    const status = normalizeStatus(String(raw.status ?? "processing"));
+    const firstItem = Array.isArray(raw.items) ? raw.items[0] : undefined;
+    const productTitle = String(
+      firstItem?.title ?? firstItem?.name ?? "your order",
+    ).trim();
+    const activityDate = raw.updatedAt?.toDate?.() ?? raw.createdAt?.toDate?.();
+
+    return {
+      id: index + 1,
+      title: `Order ${status}`,
+      message:
+        status === "Delivered"
+          ? `Your ${productTitle} has been delivered successfully.`
+          : status === "Shipped"
+            ? `Your ${productTitle} is on the way.`
+            : `Your ${productTitle} is now ${status.toLowerCase()}.`,
+      time: formatRelativeTime(activityDate),
+      isRead: index > 1,
+      type: "order",
+      emoji: "🚚",
+      iconBg: "#DBEAFE",
+      iconColor: "#155DFC",
+      hasImage: false,
+      actionLabel: getOrderActionLabel(status),
+    };
+  });
+}
 
 export function NotificationsListScreen() {
   const navigation = useNavigation<any>();
@@ -146,10 +145,23 @@ export function NotificationsListScreen() {
 
   const [selectedFilter, setSelectedFilter] = useState<FilterType>("all");
   const [notifications, setNotifications] =
-    useState<Notification[]>(NOTIFICATIONS);
+    useState<Notification[]>(STATIC_NOTIFICATIONS);
+
+  useEffect(() => {
+    const loadNotifications = async () => {
+      try {
+        const orderNotifications = await fetchOrderNotifications();
+        setNotifications([...orderNotifications, ...STATIC_NOTIFICATIONS]);
+      } catch (error) {
+        console.log(error);
+        setNotifications(STATIC_NOTIFICATIONS);
+      }
+    };
+
+    loadNotifications();
+  }, []);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
-
   const filteredNotifications =
     selectedFilter === "unread"
       ? notifications.filter((n) => !n.isRead)
@@ -168,7 +180,6 @@ export function NotificationsListScreen() {
         backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
-      {/* ── Gold decorative blur circle (background) ── */}
       <View
         style={[
           styles.decorCircle,
@@ -183,7 +194,6 @@ export function NotificationsListScreen() {
         pointerEvents="none"
       />
 
-      {/* ── Header (with SafeArea top) ── */}
       <View
         style={[
           styles.headerContainer,
@@ -206,9 +216,7 @@ export function NotificationsListScreen() {
               },
             ]}
           >
-            {/* ── Title row ── */}
             <View style={styles.titleRow}>
-              {/* Back button + title */}
               <View style={styles.backAndTitle}>
                 <TouchableOpacity
                   onPress={() => navigation.goBack()}
@@ -262,7 +270,6 @@ export function NotificationsListScreen() {
                 </View>
               </View>
 
-              {/* Mark all read */}
               <TouchableOpacity
                 onPress={markAllAsRead}
                 style={[
@@ -285,10 +292,8 @@ export function NotificationsListScreen() {
 
             <View style={{ height: sh(15.99) }} />
 
-            {/* ── Filter tabs ── */}
             <View style={styles.filterRow}>
               <FilterTab
-                filter="all"
                 label={`All (${notifications.length})`}
                 selected={selectedFilter === "all"}
                 onPress={() => setSelectedFilter("all")}
@@ -298,7 +303,6 @@ export function NotificationsListScreen() {
               />
               <View style={{ width: sw(7.99) }} />
               <FilterTab
-                filter="unread"
                 label={`Unread (${unreadCount})`}
                 selected={selectedFilter === "unread"}
                 onPress={() => setSelectedFilter("unread")}
@@ -313,7 +317,6 @@ export function NotificationsListScreen() {
         </SafeAreaView>
       </View>
 
-      {/* ── Notifications list ── */}
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: sw(15.99),
@@ -337,10 +340,7 @@ export function NotificationsListScreen() {
   );
 }
 
-// ─── FilterTab ────────────────────────────────────────────────────────────────
-
 interface FilterTabProps {
-  filter: FilterType;
   label: string;
   selected: boolean;
   onPress: () => void;
@@ -398,8 +398,6 @@ function FilterTab({
   );
 }
 
-// ─── NotificationCard ─────────────────────────────────────────────────────────
-
 interface NotificationCardProps {
   notification: Notification;
   sw: (v: number) => number;
@@ -413,17 +411,8 @@ function NotificationCard({
   sh,
   isDark,
 }: NotificationCardProps) {
-  const {
-    isRead,
-    hasImage,
-    title,
-    message,
-    time,
-    actionLabel,
-    emoji,
-    iconBg,
-    iconColor,
-  } = notification;
+  const { isRead, title, message, time, actionLabel, emoji, iconBg } =
+    notification;
 
   return (
     <View
@@ -442,24 +431,24 @@ function NotificationCard({
       ]}
     >
       <View style={styles.cardRow}>
-        {/* ── Left: image+badge or icon-only ── */}
-        {hasImage ? (
-          <ImageWithBadge
-            emoji={emoji}
-            iconBg={iconBg}
-            iconColor={iconColor}
-            sw={sw}
-            sh={sh}
-          />
-        ) : (
-          <IconOnlyBadge emoji={emoji} iconBg={iconBg} sw={sw} />
-        )}
+        <View
+          style={[
+            styles.iconOnlyBadge,
+            {
+              width: sw(56),
+              height: sw(56),
+              borderRadius: sw(14),
+              backgroundColor: iconBg,
+              flexShrink: 0,
+            },
+          ]}
+        >
+          <Text style={{ fontSize: sw(22) }}>{emoji}</Text>
+        </View>
 
         <View style={{ width: sw(11.99) }} />
 
-        {/* ── Right: content ── */}
         <View style={styles.cardContent}>
-          {/* Title + unread dot */}
           <View style={styles.titleDotRow}>
             <Text
               style={[
@@ -470,7 +459,7 @@ function NotificationCard({
             >
               {title}
             </Text>
-            {!isRead && (
+            {!isRead ? (
               <View
                 style={[
                   styles.unreadDot,
@@ -481,12 +470,11 @@ function NotificationCard({
                   },
                 ]}
               />
-            )}
+            ) : null}
           </View>
 
           <View style={{ height: sh(3.99) }} />
 
-          {/* Message */}
           <Text
             style={[
               styles.notifMessage,
@@ -499,7 +487,6 @@ function NotificationCard({
 
           <View style={{ height: sh(3.99) }} />
 
-          {/* Time + action label */}
           <View style={styles.timeActionRow}>
             <View style={styles.timeRow}>
               <Text style={{ fontSize: sw(11), color: "#99A1AF" }}>🕐</Text>
@@ -509,7 +496,7 @@ function NotificationCard({
               </Text>
             </View>
 
-            {actionLabel !== null && (
+            {actionLabel ? (
               <TouchableOpacity
                 style={{
                   paddingHorizontal: sw(12),
@@ -523,7 +510,7 @@ function NotificationCard({
                   {actionLabel}
                 </Text>
               </TouchableOpacity>
-            )}
+            ) : null}
           </View>
         </View>
       </View>
@@ -531,106 +518,15 @@ function NotificationCard({
   );
 }
 
-// ─── ImageWithBadge ───────────────────────────────────────────────────────────
-
-function ImageWithBadge({
-  emoji,
-  iconBg,
-  iconColor,
-  sw,
-  sh,
-}: {
-  emoji: string;
-  iconBg: string;
-  iconColor: string;
-  sw: (v: number) => number;
-  sh: (v: number) => number;
-}) {
-  return (
-    <View
-      style={{
-        width: sw(56),
-        height: sh(91.95),
-        flexShrink: 0,
-      }}
-    >
-      {/* Image placeholder (replace with <Image> when assets available) */}
-      <View
-        style={[
-          styles.imagePlaceholder,
-          {
-            width: sw(56),
-            height: sw(56),
-            borderRadius: sw(14),
-          },
-        ]}
-      >
-        <Text style={{ fontSize: sw(22), color: "#99A1AF" }}>🖼️</Text>
-      </View>
-
-      {/* Icon badge overlaid at bottom-right */}
-      <View
-        style={[
-          styles.imageBadge,
-          {
-            position: "absolute",
-            left: sw(36),
-            top: sh(71.95),
-            width: sw(23.99),
-            height: sw(23.99),
-            borderRadius: sw(23.99) / 2,
-            backgroundColor: iconBg,
-          },
-        ]}
-      >
-        <Text style={{ fontSize: sw(11), color: iconColor }}>{emoji}</Text>
-      </View>
-    </View>
-  );
-}
-
-// ─── IconOnlyBadge ────────────────────────────────────────────────────────────
-
-function IconOnlyBadge({
-  emoji,
-  iconBg,
-  sw,
-}: {
-  emoji: string;
-  iconBg: string;
-  sw: (v: number) => number;
-}) {
-  return (
-    <View
-      style={[
-        styles.iconOnlyBadge,
-        {
-          width: sw(56),
-          height: sw(56),
-          borderRadius: sw(14),
-          backgroundColor: iconBg,
-          flexShrink: 0,
-        },
-      ]}
-    >
-      <Text style={{ fontSize: sw(22) }}>{emoji}</Text>
-    </View>
-  );
-}
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  // Decorative background circle
   decorCircle: {
     position: "absolute",
     backgroundColor: "rgba(212,175,55,0.05)",
     zIndex: 0,
   },
-  // Header
   headerContainer: {
     borderBottomWidth: 1.1,
     zIndex: 1,
@@ -680,7 +576,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     lineHeight: 20,
   },
-  // Notification card
   card: {
     borderWidth: 1.1,
   },
@@ -733,17 +628,6 @@ const styles = StyleSheet.create({
     color: "#D4AF37",
     lineHeight: 16,
   },
-  // Image with badge
-  imagePlaceholder: {
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  imageBadge: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Icon-only badge
   iconOnlyBadge: {
     alignItems: "center",
     justifyContent: "center",

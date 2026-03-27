@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import { SubcategoryButton } from "../components/SubcategoryButton";
 import { useTheme } from "../context/ThemeContext";
 import { categories } from "../data/womenData";
 import { db } from "../services/firebase";
+import { productMatchesSelection } from "../utils/productMatching";
 
 type WomenProduct = {
   id: string;
@@ -72,7 +73,7 @@ const WomenCollectionScreen = ({ navigation }: any) => {
   useEffect(() => {
     const productsQuery = query(
       collection(db, "products"),
-      orderBy("createdAt", "desc"),
+      where("status", "==", "live"),
     );
 
     const unsub = onSnapshot(
@@ -81,6 +82,10 @@ const WomenCollectionScreen = ({ navigation }: any) => {
         const womenProducts = snapshot.docs
           .map((doc) => {
             const d = doc.data();
+            const createdAt =
+              typeof d.createdAt?.toMillis === "function"
+                ? d.createdAt.toMillis()
+                : 0;
 
             return {
               id: doc.id,
@@ -101,8 +106,10 @@ const WomenCollectionScreen = ({ navigation }: any) => {
               subcategory: d.subcategory ?? d.category ?? "",
               gender:
                 d.gender ?? d.department ?? d.targetAudience ?? d.sex ?? "",
+              createdAt,
             } as WomenProduct;
           })
+          .sort((a, b) => (b as WomenProduct & { createdAt?: number }).createdAt! - (a as WomenProduct & { createdAt?: number }).createdAt!)
           .filter(
             (item) =>
               isClothingCategory(item.category) && isWomenValue(item.gender),
@@ -132,8 +139,7 @@ const WomenCollectionScreen = ({ navigation }: any) => {
     const filtered = products.filter((item) => {
       if (
         selectedSubcategory !== "All" &&
-        (item.subcategory ?? "").toLowerCase() !==
-          selectedSubcategory.toLowerCase()
+        !productMatchesSelection(item, selectedSubcategory)
       ) {
         return false;
       }

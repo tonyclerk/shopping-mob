@@ -1,5 +1,5 @@
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
-import { useNavigation } from "@react-navigation/native";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { RouteProp, useNavigation } from "@react-navigation/native";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,12 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
+import { RootStackParamList } from "../navigation/AppNavigator";
 import { db } from "../services/firebase";
-
-// Uncomment when using React Navigation:
-// import { useNavigation } from '@react-navigation/native';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Product {
   id: string;
@@ -34,16 +30,20 @@ interface Product {
   onSale: boolean;
   category?: string;
   gender?: string;
+  createdAt?: number;
 }
 
 interface Category {
   name: string;
-  image: any;
+  image: { uri: string };
 }
 
 interface Props {
-  category?: string;
+  route?: RouteProp<RootStackParamList, "FeaturedBrands">;
 }
+
+const GENDER_FILTERS = ["Women", "Men", "Children"] as const;
+type Gender = (typeof GENDER_FILTERS)[number];
 
 const GENDER_POSSESSIVE: Record<Gender, string> = {
   Women: "Women's",
@@ -56,7 +56,7 @@ function getInitialFilters(category?: string): {
   category: string;
 } {
   if (!category) {
-    return { gender: "Women", category: "Shirts" };
+    return { gender: "Women", category: "All" };
   }
 
   const normalized = category.toLowerCase();
@@ -69,15 +69,10 @@ function getInitialFilters(category?: string): {
         : "Women";
   const matchedCategory =
     CATEGORIES.find((item) => normalized.includes(item.name.toLowerCase()))?.name ??
-    "Shirts";
+    "All";
 
   return { gender, category: matchedCategory };
 }
-
-// ─── Data ─────────────────────────────────────────────────────────────────────
-
-const GENDER_FILTERS = ["Women", "Men", "Children"] as const;
-type Gender = (typeof GENDER_FILTERS)[number];
 
 const CATEGORIES: Category[] = [
   {
@@ -136,139 +131,17 @@ const CATEGORIES: Category[] = [
   },
 ];
 
-// const PRODUCTS: Product[] = [
-//   {
-//     name: "Gucci Modern Shirt",
-//     brand: "Gucci",
-//     price: 166,
-//     originalPrice: 185,
-//     rating: 5.0,
-//     reviews: 124,
-//     image: "gucci_modern_shirt.jpg",
-//     onSale: true,
-//   },
-//   {
-//     name: "Prada Vintage Shirt",
-//     brand: "Prada",
-//     price: 331,
-//     originalPrice: null,
-//     rating: 4.5,
-//     reviews: 124,
-//     image: "prada_vintage_shirt.jpg",
-//     onSale: false,
-//   },
-//   {
-//     name: "Prada Vintage Shirt",
-//     brand: "Prada",
-//     price: 79,
-//     originalPrice: 473,
-//     rating: 4.6,
-//     reviews: 124,
-//     image: "prada_vintage_shirt_2.jpg",
-//     onSale: true,
-//   },
-//   {
-//     name: "Dior Modern Shirt",
-//     brand: "Dior",
-//     price: 89,
-//     originalPrice: 305,
-//     rating: 4.8,
-//     reviews: 124,
-//     image: "dior_modern_shirt.jpg",
-//     onSale: true,
-//   },
-//   {
-//     name: "Burberry Classic Shirt",
-//     brand: "Burberry",
-//     price: 91,
-//     originalPrice: 476,
-//     rating: 4.4,
-//     reviews: 124,
-//     image: "burberry_classic_shirt.jpg",
-//     onSale: true,
-//   },
-//   {
-//     name: "Armani Classic Shirt",
-//     brand: "Armani",
-//     price: 243,
-//     originalPrice: null,
-//     rating: 4.4,
-//     reviews: 124,
-//     image: "armani_classic_shirt.jpg",
-//     onSale: false,
-//   },
-//   {
-//     name: "Armani Classic Shirt",
-//     brand: "Armani",
-//     price: 161,
-//     originalPrice: 453,
-//     rating: 4.5,
-//     reviews: 124,
-//     image: "armani_classic_shirt_2.jpg",
-//     onSale: true,
-//   },
-//   {
-//     name: "Chanel Luxury Shirt",
-//     brand: "Chanel",
-//     price: 347,
-//     originalPrice: null,
-//     rating: 4.4,
-//     reviews: 124,
-//     image: "chanel_luxury_shirt.jpg",
-//     onSale: false,
-//   },
-//   {
-//     name: "Gucci Casual Shirt",
-//     brand: "Gucci",
-//     price: 258,
-//     originalPrice: 136,
-//     rating: 4.9,
-//     reviews: 124,
-//     image: "gucci_casual_shirt.jpg",
-//     onSale: true,
-//   },
-//   {
-//     name: "Prada Designer Shirt",
-//     brand: "Prada",
-//     price: 354,
-//     originalPrice: null,
-//     rating: 4.6,
-//     reviews: 124,
-//     image: "prada_designer_shirt.jpg",
-//     onSale: false,
-//   },
-//   {
-//     name: "Chanel Classic Shirt",
-//     brand: "Chanel",
-//     price: 242,
-//     originalPrice: null,
-//     rating: 4.8,
-//     reviews: 124,
-//     image: "chanel_classic_shirt.jpg",
-//     onSale: false,
-//   },
-//   {
-//     name: "Dior Elegant Shirt",
-//     brand: "Dior",
-//     price: 286,
-//     originalPrice: null,
-//     rating: 4.5,
-//     reviews: 124,
-//     image: "dior_elegant_shirt.jpg",
-//     onSale: false,
-//   },
-// ];
-
-// ─── Screen ───────────────────────────────────────────────────────────────────
-
-export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
+export function FeaturedBrandsScreen({ route }: Props) {
   const navigation = useNavigation<any>();
   const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const category = route?.params?.category;
+  const brandFilter = route?.params?.brand?.trim() ?? "";
+  const headerTitle = route?.params?.headerTitle?.trim() || "Featured Brands";
   const initialFilters = getInitialFilters(category);
 
-  const sw = (v: number) => v * (screenWidth / 440);
-  const sh = (v: number) => v * (screenHeight / 956);
+  const sw = (value: number) => value * (screenWidth / 440);
+  const sh = (value: number) => value * (screenHeight / 956);
 
   const [selectedGender, setSelectedGender] = useState<Gender>(
     initialFilters.gender,
@@ -279,18 +152,26 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // The header height (approx) to push scroll content below it
-  // Matches Flutter's top: 280 padding on the scroll content
-  const HEADER_HEIGHT = sh(280);
+  useEffect(() => {
+    const nextFilters = getInitialFilters(category);
+    setSelectedGender(nextFilters.gender);
+    setSelectedCategory(nextFilters.category);
+  }, [category]);
 
-  const filteredProducts = products.filter((p) => {
+  const headerHeight = sh(280);
+
+  const filteredProducts = products.filter((product) => {
     const categoryMatch =
       selectedCategory === "All" ||
-      p.category?.toLowerCase() === selectedCategory.toLowerCase();
+      product.category?.toLowerCase() === selectedCategory.toLowerCase();
     const genderMatch =
-      p.gender?.toLowerCase() === selectedGender.toLowerCase() ||
-      p.gender?.toLowerCase() === "unisex";
-    return categoryMatch && genderMatch;
+      product.gender?.toLowerCase() === selectedGender.toLowerCase() ||
+      product.gender?.toLowerCase() === "unisex";
+    const productBrand = product.brand.trim().toLowerCase();
+    const matchesBrand =
+      brandFilter.length === 0 || productBrand === brandFilter.toLowerCase();
+
+    return categoryMatch && genderMatch && matchesBrand;
   });
 
   const sectionTitle =
@@ -304,49 +185,60 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
       : selectedCategory.toLowerCase();
   const sectionSubtitle = `Discover our premium collection of ${subtitleCategory} from top brands`;
 
-  // Pair products into rows of 2 for the grid
   const productRows: Product[][] = [];
-  for (let i = 0; i < filteredProducts.length; i += 2) {
-    productRows.push(filteredProducts.slice(i, i + 2));
+  for (let index = 0; index < filteredProducts.length; index += 2) {
+    productRows.push(filteredProducts.slice(index, index + 2));
   }
 
   useEffect(() => {
-    const q = query(collection(db, "products"), orderBy("createdAt", "desc"));
+    const productsQuery = query(
+      collection(db, "products"),
+      where("status", "==", "live"),
+    );
 
-    const unsub = onSnapshot(
-      q,
+    const unsubscribe = onSnapshot(
+      productsQuery,
       (snapshot) => {
-        const data = snapshot.docs.map((doc) => {
-          const d = doc.data();
-          return {
-            id: doc.id,
-            name: d.title ?? d.name ?? "",
-            brand: d.brand ?? "",
-            price: Number(d.price) || 0,
-            originalPrice:
-              d.originalPrice != null && Number(d.originalPrice) > 0
-                ? Number(d.originalPrice)
-                : null,
-            rating: Number(d.rating) || 0,
-            reviews: Number(d.reviews) || 0,
-            image: d.image ?? "",
-            onSale:
-              d.originalPrice != null &&
-              Number(d.originalPrice) > Number(d.price),
-            category: d.category ?? "",
-            gender: d.gender ?? "",
-          };
-        });
+        const data = snapshot.docs
+          .map((doc) => {
+            const raw = doc.data();
+            const createdAt =
+              typeof raw.createdAt?.toMillis === "function"
+                ? raw.createdAt.toMillis()
+                : 0;
+
+            return {
+              id: doc.id,
+              name: raw.title ?? raw.name ?? "",
+              brand: raw.brand ?? "",
+              price: Number(raw.price) || 0,
+              originalPrice:
+                raw.originalPrice != null && Number(raw.originalPrice) > 0
+                  ? Number(raw.originalPrice)
+                  : null,
+              rating: Number(raw.rating) || 0,
+              reviews: Number(raw.reviews) || 0,
+              image: raw.image ?? "",
+              onSale:
+                raw.originalPrice != null &&
+                Number(raw.originalPrice) > Number(raw.price),
+              category: raw.category ?? "",
+              gender: raw.gender ?? "",
+              createdAt,
+            } as Product;
+          })
+          .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+
         setProducts(data);
         setLoading(false);
       },
-      (err) => {
-        console.error("Firestore error:", err.message);
+      (error) => {
+        console.error("Firestore error:", error.message);
         setLoading(false);
       },
     );
 
-    return () => unsub();
+    return () => unsubscribe();
   }, []);
 
   return (
@@ -358,16 +250,14 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
         backgroundColor={isDark ? "#1E1E1E" : "#FFFFFF"}
       />
 
-      {/* ── Scrollable content sits behind the fixed header ── */}
       <ScrollView
         contentContainerStyle={{
-          paddingTop: HEADER_HEIGHT + sh(34),
+          paddingTop: headerHeight + sh(34),
           paddingHorizontal: sw(15.99),
           paddingBottom: sh(30),
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Section title */}
         <Text
           style={[
             styles.sectionTitle,
@@ -390,7 +280,6 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
 
         <View style={{ height: sh(12) }} />
 
-        {/* ── Products grid (2 columns) ── */}
         {loading ? (
           <ActivityIndicator
             size="large"
@@ -433,7 +322,6 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
         )}
       </ScrollView>
 
-      {/* ── Fixed overlay header ── */}
       <SafeAreaView
         style={[
           styles.headerWrapper,
@@ -446,7 +334,6 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
         ]}
         pointerEvents="box-none"
       >
-        {/* Back + title row */}
         <View
           style={[
             styles.headerTopRow,
@@ -486,11 +373,10 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
               { fontSize: sw(18), color: isDark ? "#F9FAFB" : "#101828" },
             ]}
           >
-            Featured Brands
+            {headerTitle}
           </Text>
         </View>
 
-        {/* Gender + Category filters */}
         <View
           style={[
             styles.filtersContainer,
@@ -501,10 +387,10 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
             },
           ]}
         >
-          {/* Gender pills */}
           <View style={styles.genderRow}>
             {GENDER_FILTERS.map((gender) => {
               const isSelected = selectedGender === gender;
+
               return (
                 <TouchableOpacity
                   key={gender}
@@ -549,7 +435,6 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
 
           <View style={{ height: sh(15.99) }} />
 
-          {/* Category horizontal scroll */}
           <FlatList
             horizontal
             data={CATEGORIES}
@@ -560,13 +445,13 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
             style={{ height: sh(95.97) }}
             renderItem={({ item: cat }) => {
               const isSelected = selectedCategory === cat.name;
+
               return (
                 <TouchableOpacity
                   onPress={() => setSelectedCategory(cat.name)}
                   style={[styles.categoryItem, { width: sw(63.98) }]}
                   activeOpacity={0.8}
                 >
-                  {/* Circle with optional gold ring + check overlay */}
                   <View
                     style={[
                       styles.categoryCircle,
@@ -575,19 +460,16 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                         height: sw(70.98),
                         borderRadius: sw(63.98) / 2,
                         backgroundColor: isDark ? "#2A2A2A" : "#F3F4F6",
-                        // Gold ring when selected
                         borderWidth: isSelected ? 3 : 0,
                         borderColor: isSelected ? "#D4AF37" : "transparent",
-                        // White gap between image and gold ring
                         shadowColor: isSelected ? "#D4AF37" : "transparent",
                         shadowOpacity: isSelected ? 1 : 0,
                         shadowRadius: 0,
                         shadowOffset: { width: 0, height: 0 },
-                        elevation: isSelected ? 0 : 0,
+                        elevation: 0,
                       },
                     ]}
                   >
-                    {/* Category icon */}
                     <Image
                       source={cat.image}
                       style={{
@@ -598,8 +480,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                       resizeMode="cover"
                     />
 
-                    {/* Dark overlay + gold check when selected */}
-                    {isSelected && (
+                    {isSelected ? (
                       <View
                         style={[
                           StyleSheet.absoluteFillObject,
@@ -627,7 +508,7 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
                           </Text>
                         </View>
                       </View>
-                    )}
+                    ) : null}
                   </View>
 
                   <View style={{ height: sh(11) }} />
@@ -658,12 +539,10 @@ export function FeaturedBrandsScreen({ category = "Women's Shirts" }: Props) {
   );
 }
 
-// ─── ProductCard ──────────────────────────────────────────────────────────────
-
 interface ProductCardProps {
   product: Product;
-  sw: (v: number) => number;
-  sh: (v: number) => number;
+  sw: (value: number) => number;
+  sh: (value: number) => number;
   isDark: boolean;
   screenWidth: number;
 }
@@ -675,7 +554,6 @@ function ProductCard({
   isDark,
   screenWidth,
 }: ProductCardProps) {
-  // Aspect ratio from Flutter: 192.09 / 256.11 ≈ 0.75
   const imageWidth = (screenWidth - sw(15.99) * 2 - sw(20)) / 2;
   const imageHeight = imageWidth * (256.11 / 192.09);
 
@@ -692,7 +570,6 @@ function ProductCard({
         },
       ]}
     >
-      {/* Image area */}
       <View style={{ position: "relative" }}>
         {product.image ? (
           <Image
@@ -716,13 +593,12 @@ function ProductCard({
                 color: isDark ? "#404040" : "#E5E7EB",
               }}
             >
-              👗
+              ?
             </Text>
           </View>
         )}
 
-        {/* SALE badge */}
-        {product.onSale && (
+        {product.onSale ? (
           <View
             style={[
               styles.saleBadge,
@@ -739,10 +615,9 @@ function ProductCard({
               SALE
             </Text>
           </View>
-        )}
+        ) : null}
       </View>
 
-      {/* Details */}
       <View style={{ padding: sw(15.99) }}>
         <Text
           style={[
@@ -756,7 +631,6 @@ function ProductCard({
 
         <View style={{ height: sh(7.99) }} />
 
-        {/* Rating row */}
         <View style={styles.ratingRow}>
           <Text style={[styles.star, { fontSize: sw(12) }]}>★</Text>
           <View style={{ width: sw(5.99) }} />
@@ -776,7 +650,6 @@ function ProductCard({
 
         <View style={{ height: sh(7.98) }} />
 
-        {/* Price row */}
         <View style={styles.priceRow}>
           <Text
             style={[
@@ -786,27 +659,24 @@ function ProductCard({
           >
             ${product.price}
           </Text>
-          {product.originalPrice !== null && (
+          {product.originalPrice !== null ? (
             <>
               <View style={{ width: sw(8) }} />
               <Text style={[styles.originalPrice, { fontSize: sw(14) }]}>
                 ${product.originalPrice}
               </Text>
             </>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  // Header
   headerWrapper: {
     position: "absolute",
     top: 0,
@@ -864,7 +734,6 @@ const styles = StyleSheet.create({
     fontWeight: "400",
     textAlign: "center",
   },
-  // Content
   sectionTitle: {
     fontFamily: "Times New Roman",
     fontWeight: "700",
@@ -879,7 +748,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 20,
   },
-  // Product card
   productCard: {
     borderWidth: 1.1,
     overflow: "hidden",
@@ -892,7 +760,6 @@ const styles = StyleSheet.create({
   saleBadge: {
     position: "absolute",
     backgroundColor: "#D4AF37",
-    // Gradient fallback — use react-native-linear-gradient for full fidelity
   },
   saleBadgeText: {
     fontFamily: "Arial",
@@ -939,5 +806,4 @@ const styles = StyleSheet.create({
   },
 });
 
-// keep default export for compatibility
 export default FeaturedBrandsScreen;

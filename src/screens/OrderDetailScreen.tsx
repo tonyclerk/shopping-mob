@@ -1,35 +1,24 @@
+import { useNavigation, useRoute } from "@react-navigation/native";
+import { doc, getDoc } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import {
+  Image,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   useWindowDimensions,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
-
-import { useNavigation, useRoute } from "@react-navigation/native";
-import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 
-// Uncomment when using React Navigation:
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface Props {
-  orderNumber?: string;
-  date?: string;
-  price?: number;
-  status?: string;
-  statusColor?: string;
-  statusBgColor?: string;
-}
+type OrderStatus = "Placed" | "Processing" | "Shipped" | "Delivered";
 
 interface TimelineStep {
-  title: string;
+  title: OrderStatus;
   date: string;
   isActive: boolean;
 }
@@ -39,65 +28,112 @@ interface ProductItem {
   details: string;
   quantity: number;
   price: number;
+  image: string;
 }
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
+function normalizeStatus(status: string): OrderStatus {
+  const value = status.trim().toLowerCase();
+  if (value === "pending") return "Processing";
+  if (value === "accepted") return "Processing";
+  if (value === "placed") return "Placed";
+  if (value === "delivered") return "Delivered";
+  if (value === "shipped") return "Shipped";
+  if (value === "processing") return "Processing";
+  return "Processing";
+}
 
-const TIMELINE_STEPS: TimelineStep[] = [
-  { title: "Order Placed", date: "Jan 12, 2024", isActive: true },
-  { title: "Processing", date: "Jan 13, 2024", isActive: true },
-  { title: "Shipped", date: "Jan 14, 2024", isActive: false },
-  { title: "Delivered", date: "Estimated Jan 16", isActive: false },
-];
+function getStatusBadgeColors(status: OrderStatus) {
+  if (status === "Delivered") {
+    return { backgroundColor: "#00A63E", textColor: "#FFFFFF" };
+  }
+  if (status === "Shipped") {
+    return { backgroundColor: "#F54900", textColor: "#FFFFFF" };
+  }
+  if (status === "Processing") {
+    return { backgroundColor: "#155DFC", textColor: "#FFFFFF" };
+  }
+  return { backgroundColor: "#7C3AED", textColor: "#FFFFFF" };
+}
 
-const ORDER_ITEMS: ProductItem[] = [
-  {
-    title: "Luxury Item Name",
-    details: "Size: M • Color: Black",
-    quantity: 1,
-    price: 120.0,
-  },
-  {
-    title: "Luxury Item Name",
-    details: "Size: M • Color: Black",
-    quantity: 1,
-    price: 120.0,
-  },
-];
+function buildItemDetails(item: any) {
+  const details: string[] = [];
+  if (item?.size) details.push(`Size: ${String(item.size)}`);
+  if (item?.color) details.push(`Color: ${String(item.color)}`);
+  if (item?.brand) details.push(String(item.brand));
+  return details.join(" • ");
+}
 
-// ─── Screen ───────────────────────────────────────────────────────────────────
+function formatStatusDate(order: any, status: OrderStatus) {
+  const createdAt = order?.createdAt?.toDate?.();
+  if (!createdAt) return "Pending";
+  if (status === "Placed") return createdAt.toLocaleDateString();
+
+  const offsetDays = status === "Processing" ? 1 : status === "Shipped" ? 2 : 4;
+  const nextDate = new Date(createdAt);
+  nextDate.setDate(nextDate.getDate() + offsetDays);
+  return nextDate.toLocaleDateString();
+}
+
+function buildTimelineSteps(order: any, status: OrderStatus): TimelineStep[] {
+  const flow: OrderStatus[] = ["Placed", "Processing", "Shipped", "Delivered"];
+  const activeIndex = flow.indexOf(status);
+
+  return flow.map((step, index) => ({
+    title: step,
+    date: formatStatusDate(order, step),
+    isActive: index <= activeIndex,
+  }));
+}
 
 export function OrderDetailScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { orderId } = route.params;
-  const [order, setOrder] = useState<any>(null);
-
   const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const orderNumber = orderId?.slice(0, 10).toUpperCase();
-  const date = order?.createdAt?.toDate?.().toLocaleDateString() ?? "";
-  const price = order?.total ?? 0;
-  const status = order?.status ?? "Processing";
+  const [order, setOrder] = useState<any>(null);
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
 
   useEffect(() => {
+    const fetchOrder = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const ref = doc(db, "users", user.uid, "orders", orderId);
+      const snapshot = await getDoc(ref);
+
+      if (snapshot.exists()) {
+        setOrder(snapshot.data());
+      }
+    };
+
     fetchOrder();
-  }, []);
+  }, [orderId]);
 
-  async function fetchOrder() {
-    const user = auth.currentUser;
-    if (!user) return;
+  const orderNumber =
+    String(order?.orderNumber ?? "").trim() ||
+    orderId?.slice(0, 10).toUpperCase();
+  const price = Number(
+    order?.total ??
+      Number(order?.subtotal ?? 0) +
+        Number(order?.shippingCost ?? 0) +
+        Number(order?.tax ?? 0),
+  );
+  const status = normalizeStatus(String(order?.status ?? "pending"));
+  const statusBadge = getStatusBadgeColors(status);
+  const timelineSteps = buildTimelineSteps(order, status);
 
-    const ref = doc(db, "users", user.uid, "orders", orderId);
-    const snapshot = await getDoc(ref);
-
-    if (snapshot.exists()) {
-      setOrder(snapshot.data());
-    }
-  }
+  const items: ProductItem[] = Array.isArray(order?.items)
+    ? order.items.map((item: any) => ({
+        title: String(item?.title ?? "Product"),
+        details: buildItemDetails(item),
+        quantity: Number(item?.quantity ?? 1),
+        price: Number(item?.price ?? 0),
+        image: String(item?.image ?? "").trim(),
+      }))
+    : [];
 
   const cardStyle = {
     borderRadius: 16,
@@ -111,15 +147,13 @@ export function OrderDetailScreen() {
     elevation: 2,
   };
 
-  const subtotal =
-    order?.items?.reduce(
-      (sum: number, item: any) => sum + item.price * item.quantity,
-      0,
-    ) ?? 0;
-
-  const shipping = order?.shippingCost ?? 0;
-
-  const tax = order?.tax ?? 0;
+  const calculatedSubtotal = items.reduce(
+    (sum: number, item: ProductItem) => sum + item.price * item.quantity,
+    0,
+  );
+  const subtotal = Number(order?.subtotal ?? calculatedSubtotal);
+  const shipping = Number(order?.shippingCost ?? 0);
+  const tax = Number(order?.tax ?? 0);
 
   return (
     <SafeAreaView
@@ -141,7 +175,6 @@ export function OrderDetailScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Header ── */}
         <View style={styles.header}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
@@ -153,7 +186,7 @@ export function OrderDetailScreen() {
                 color: isDark ? "#F9FAFB" : "#111827",
               }}
             >
-              ←
+              {"<"}
             </Text>
           </TouchableOpacity>
 
@@ -181,18 +214,16 @@ export function OrderDetailScreen() {
 
         <View style={{ height: sh(23.99) }} />
 
-        {/* ── Status Card ── */}
         <View
           style={[
             cardStyle,
             {
-              paddingHorizontal: sw(25.09),
-              paddingTop: sh(25.09),
-              paddingBottom: 1.1,
+              paddingHorizontal: sw(20),
+              paddingTop: sh(20),
+              paddingBottom: sh(20),
             },
           ]}
         >
-          {/* Status row */}
           <View style={styles.statusRow}>
             <Text
               style={[
@@ -208,12 +239,17 @@ export function OrderDetailScreen() {
                 {
                   paddingHorizontal: sw(8),
                   paddingVertical: sh(2),
-                  backgroundColor: "#D4AF37",
+                  backgroundColor: statusBadge.backgroundColor,
                   borderRadius: 8,
                 },
               ]}
             >
-              <Text style={[styles.statusBadgeText, { fontSize: sw(12) }]}>
+              <Text
+                style={[
+                  styles.statusBadgeText,
+                  { fontSize: sw(12), color: statusBadge.textColor },
+                ]}
+              >
                 {status}
               </Text>
             </View>
@@ -221,22 +257,18 @@ export function OrderDetailScreen() {
 
           <View style={{ height: sh(23.99) }} />
 
-          {/* Timeline */}
-          <Timeline steps={TIMELINE_STEPS} sw={sw} sh={sh} isDark={isDark} />
+          <Timeline steps={timelineSteps} sw={sw} sh={sh} isDark={isDark} />
         </View>
 
         <View style={{ height: sh(23.99) }} />
 
-        {/* ── Items Card ── */}
         <View style={cardStyle}>
-          {/* Items header */}
           <View
             style={[
               styles.itemsHeader,
               {
-                paddingHorizontal: sw(15.99),
-                paddingTop: sh(15.99),
-                paddingBottom: 1.1,
+                paddingHorizontal: sw(16),
+                paddingVertical: sh(16),
                 backgroundColor: isDark ? "#2A2A2A" : "#F9FAFB",
                 borderBottomColor: isDark ? "#374151" : "#F3F4F6",
               },
@@ -252,41 +284,29 @@ export function OrderDetailScreen() {
             </Text>
           </View>
 
-          {order?.items?.map((item: any, index: number) => (
-            <View key={index}>
-              <ProductRow
-                item={{
-                  title: item.title,
-                  details: "",
-                  quantity: item.quantity,
-                  price: item.price,
-                }}
-                sw={sw}
-                sh={sh}
-                isDark={isDark}
-              />
-              {index < ORDER_ITEMS.length - 1 && (
+          {items.map((item, index) => (
+            <View key={`${item.title}-${index}`}>
+              <ProductRow item={item} sw={sw} sh={sh} isDark={isDark} />
+              {index < items.length - 1 ? (
                 <View
                   style={{
                     height: 1.1,
                     backgroundColor: isDark ? "#374151" : "#F3F4F6",
                   }}
                 />
-              )}
+              ) : null}
             </View>
           ))}
         </View>
 
         <View style={{ height: sh(23.99) }} />
 
-        {/* ── Shipping Address Card ── */}
         <View
           style={[
             cardStyle,
             {
-              paddingHorizontal: sw(21.1),
-              paddingTop: sh(21.1),
-              paddingBottom: 1.1,
+              paddingHorizontal: sw(20),
+              paddingVertical: sh(20),
             },
           ]}
         >
@@ -297,7 +317,7 @@ export function OrderDetailScreen() {
                 color: isDark ? "#6B7280" : "#99A1AF",
               }}
             >
-              📍
+              Address
             </Text>
             <View style={{ width: sw(7.99) }} />
             <Text
@@ -310,9 +330,9 @@ export function OrderDetailScreen() {
             </Text>
           </View>
 
-          <View style={{ height: sh(11.99) }} />
+          <View style={{ height: sh(12) }} />
 
-          <View style={{ paddingLeft: sw(23.99) }}>
+          <View style={styles.cardContent}>
             {[
               { text: "Jane Doe", muted: false },
               { text: "123 Luxury Lane, Apt 4B", muted: true },
@@ -343,14 +363,12 @@ export function OrderDetailScreen() {
 
         <View style={{ height: sh(23.99) }} />
 
-        {/* ── Payment Method Card ── */}
         <View
           style={[
             cardStyle,
             {
-              paddingHorizontal: sw(21.1),
-              paddingTop: sh(21.1),
-              paddingBottom: 1.1,
+              paddingHorizontal: sw(20),
+              paddingVertical: sh(20),
             },
           ]}
         >
@@ -361,7 +379,7 @@ export function OrderDetailScreen() {
                 color: isDark ? "#6B7280" : "#99A1AF",
               }}
             >
-              💳
+              Card
             </Text>
             <View style={{ width: sw(7.99) }} />
             <Text
@@ -374,9 +392,9 @@ export function OrderDetailScreen() {
             </Text>
           </View>
 
-          <View style={{ height: sh(11.99) }} />
+          <View style={{ height: sh(12) }} />
 
-          <View style={{ paddingLeft: sw(23.99) }}>
+          <View style={styles.cardContent}>
             <Text
               style={[
                 styles.addressLine,
@@ -398,14 +416,13 @@ export function OrderDetailScreen() {
 
         <View style={{ height: sh(23.99) }} />
 
-        {/* ── Order Summary Card ── */}
         <View
           style={[
             cardStyle,
             {
-              paddingHorizontal: sw(25.09),
-              paddingTop: sh(25.09),
-              paddingBottom: 1.1,
+              paddingHorizontal: sw(20),
+              paddingTop: sh(20),
+              paddingBottom: sh(20),
             },
           ]}
         >
@@ -461,70 +478,10 @@ export function OrderDetailScreen() {
             isDark={isDark}
           />
         </View>
-
-        <View style={{ height: sh(23.99) }} />
-
-        {/* ── Action Buttons ── */}
-        <View style={[styles.actionRow, { paddingTop: sh(15.99) }]}>
-          {/* Download Invoice */}
-          <TouchableOpacity
-            style={[
-              styles.invoiceButton,
-              {
-                height: sh(48),
-                paddingHorizontal: sw(16),
-                borderRadius: 14,
-                backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
-                borderColor: isDark ? "#374151" : "rgba(0,0,0,0.1)",
-              },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => {}}
-          >
-            <Text
-              style={[
-                styles.invoiceButtonText,
-                { fontSize: sw(14), color: isDark ? "#F9FAFB" : "#0A0A0A" },
-              ]}
-            >
-              Download Invoice
-            </Text>
-          </TouchableOpacity>
-
-          <View style={{ width: sw(15.99) }} />
-
-          {/* Buy Again */}
-          <TouchableOpacity
-            style={[
-              styles.buyAgainButton,
-              {
-                height: sh(48),
-                paddingHorizontal: sw(16),
-                borderRadius: 14,
-                backgroundColor: isDark ? "#F9FAFB" : "#111827",
-              },
-            ]}
-            activeOpacity={0.85}
-            onPress={() => {}}
-          >
-            <Text
-              style={[
-                styles.buyAgainButtonText,
-                { fontSize: sw(14), color: isDark ? "#111827" : "#FFFFFF" },
-              ]}
-            >
-              Buy Again
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ height: sh(30) }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-// ─── Timeline ─────────────────────────────────────────────────────────────────
 
 interface TimelineProps {
   steps: TimelineStep[];
@@ -534,48 +491,21 @@ interface TimelineProps {
 }
 
 function Timeline({ steps, sw, sh, isDark }: TimelineProps) {
-  // Number of active steps (determines filled line height)
-  const activeCount = steps.filter((s) => s.isActive).length;
-  const STEP_HEIGHT = sh(31.99) + sh(23.99); // circle + gap
-  const filledHeight =
-    activeCount > 1 ? (activeCount - 1) * STEP_HEIGHT - sh(7) : 0;
-
   return (
-    <View style={{ height: sh(231.88), marginBottom: sh(8) }}>
-      {/* Background track line */}
-      <View
-        style={[
-          styles.timelineTrack,
-          {
-            left: sw(14.99),
-            top: sh(7.99),
-            height: sh(215.91),
-            backgroundColor: isDark ? "#374151" : "#F3F4F6",
-          },
-        ]}
-      />
-      {/* Active (filled) line */}
-      <View
-        style={[
-          styles.timelineTrack,
-          {
-            left: sw(14.92),
-            top: sh(7.61),
-            height: filledHeight,
-            backgroundColor: isDark ? "#F9FAFB" : "#111827",
-          },
-        ]}
-      />
-
-      {/* Steps */}
-      <View style={{ position: "absolute", left: 0, right: 0, top: 0 }}>
-        {steps.map((step, index) => (
-          <View key={step.title}>
-            <TimelineItem step={step} sw={sw} sh={sh} isDark={isDark} />
-            {index < steps.length - 1 && <View style={{ height: sh(23.99) }} />}
-          </View>
-        ))}
-      </View>
+    <View style={{ marginBottom: sh(8) }}>
+      {steps.map((step, index) => (
+        <TimelineItem
+          key={step.title}
+          step={step}
+          sw={sw}
+          sh={sh}
+          isDark={isDark}
+          isLast={index === steps.length - 1}
+          connectorActive={
+            index < steps.length - 1 && steps[index + 1].isActive
+          }
+        />
+      ))}
     </View>
   );
 }
@@ -585,95 +515,125 @@ interface TimelineItemProps {
   sw: (v: number) => number;
   sh: (v: number) => number;
   isDark: boolean;
+  isLast: boolean;
+  connectorActive: boolean;
 }
 
-function TimelineItem({ step, sw, sh, isDark }: TimelineItemProps) {
-  const { title, date, isActive } = step;
+function TimelineItem({
+  step,
+  sw,
+  sh,
+  isDark,
+  isLast,
+  connectorActive,
+}: TimelineItemProps) {
+  const circleSize = sw(31.99);
+  const connectorHeight = sh(23.99);
+  const connectorOverlap = 3;
 
   return (
-    <View style={styles.timelineItemRow}>
-      {/* Circle indicator */}
-      <View
-        style={[
-          styles.timelineCircle,
-          {
-            width: sw(31.99),
-            height: sw(31.99),
-            borderRadius: sw(31.99) / 2,
-            padding: 1.1,
-            backgroundColor: isActive
-              ? isDark
-                ? "#F9FAFB"
-                : "#111827"
-              : isDark
-                ? "#1E1E1E"
-                : "#FFFFFF",
-            borderColor: isActive
-              ? isDark
-                ? "#F9FAFB"
-                : "#111827"
-              : isDark
-                ? "#374151"
-                : "#E5E7EB",
-          },
-        ]}
-      >
-        {isActive ? (
-          <Text
-            style={{ fontSize: sw(13), color: isDark ? "#111827" : "#FFFFFF" }}
-          >
-            ✓
-          </Text>
-        ) : (
-          <View
-            style={[
-              styles.timelineDot,
-              {
-                width: sw(7.99),
-                height: sw(7.99),
-                borderRadius: sw(7.99) / 2,
-                backgroundColor: isDark ? "#6B7280" : "#D1D5DC",
-              },
-            ]}
-          />
-        )}
-      </View>
-
-      <View style={{ width: sw(15.99) }} />
-
-      {/* Text */}
-      <View style={{ paddingTop: sh(3.99) }}>
-        <Text
+    <View
+      style={[
+        styles.timelineStep,
+        { minHeight: circleSize, paddingBottom: isLast ? 0 : connectorHeight },
+      ]}
+    >
+      {/* Connector line — drawn BEHIND the circles, full height between them */}
+      {!isLast && (
+        <View
           style={[
-            styles.timelineTitle,
+            styles.timelineConnector,
             {
-              fontSize: sw(14),
-              color: isActive
-                ? isDark
-                  ? "#F9FAFB"
-                  : "#111827"
+              left: circleSize / 2 - 1,
+              top: circleSize,
+              height: connectorHeight + connectorOverlap,
+              backgroundColor: connectorActive
+                ? "#16A34A"
                 : isDark
-                  ? "#6B7280"
-                  : "#99A1AF",
+                  ? "#374151"
+                  : "#E5E7EB",
+            },
+          ]}
+        />
+      )}
+
+      <View style={styles.timelineItemRow}>
+        <View
+          style={[
+            styles.timelineCircle,
+            {
+              width: circleSize,
+              height: circleSize,
+              borderRadius: circleSize / 2,
+              padding: 1.1,
+              backgroundColor: step.isActive
+                ? "#16A34A"
+                : isDark
+                  ? "#1E1E1E"
+                  : "#FFFFFF",
+              borderColor: step.isActive
+                ? "#16A34A"
+                : isDark
+                  ? "#374151"
+                  : "#E5E7EB",
+              zIndex: 1, // 👈 circle sits on top of line
             },
           ]}
         >
-          {title}
-        </Text>
-        <Text
-          style={[
-            styles.timelineDate,
-            { fontSize: sw(12), color: isDark ? "#9CA3AF" : "#6A7282" },
-          ]}
-        >
-          {date}
-        </Text>
+          {step.isActive ? (
+            <Text
+              style={{ fontSize: sw(15), color: "#FFFFFF", fontWeight: "700" }}
+            >
+              ✓
+            </Text>
+          ) : (
+            <View
+              style={[
+                styles.timelineDot,
+                {
+                  width: sw(7.99),
+                  height: sw(7.99),
+                  borderRadius: sw(7.99) / 2,
+                  backgroundColor: isDark ? "#6B7280" : "#D1D5DC",
+                },
+              ]}
+            />
+          )}
+        </View>
+
+        <View style={{ width: sw(15.99) }} />
+
+        <View style={{ paddingTop: sh(3.99), flex: 1 }}>
+          <Text
+            style={[
+              styles.timelineTitle,
+              {
+                fontSize: sw(14),
+                color: step.isActive
+                  ? isDark
+                    ? "#F9FAFB"
+                    : "#111827"
+                  : isDark
+                    ? "#6B7280"
+                    : "#99A1AF",
+              },
+            ]}
+          >
+            {step.title}
+          </Text>
+          <Text
+            style={[
+              styles.timelineDate,
+              { fontSize: sw(12), color: isDark ? "#9CA3AF" : "#6A7282" },
+            ]}
+          >
+            {step.date}
+          </Text>
+        </View>
       </View>
     </View>
   );
 }
-
-// ─── ProductRow ───────────────────────────────────────────────────────────────
 
 interface ProductRowProps {
   item: ProductItem;
@@ -694,7 +654,6 @@ function ProductRow({ item, sw, sh, isDark }: ProductRowProps) {
         },
       ]}
     >
-      {/* Image placeholder */}
       <View
         style={[
           styles.productImage,
@@ -706,8 +665,14 @@ function ProductRow({ item, sw, sh, isDark }: ProductRowProps) {
           },
         ]}
       >
-        {/* Replace with <Image source={require('../assets/images/p1.jpg')} /> */}
-        <Text style={{ fontSize: sw(30) }}>👕</Text>
+        {item.image ? (
+          <Image
+            source={{ uri: item.image }}
+            style={styles.productImageAsset}
+          />
+        ) : (
+          <Text style={{ fontSize: sw(18), color: "#6B7280" }}>No image</Text>
+        )}
       </View>
 
       <View style={{ width: sw(15.99) }} />
@@ -727,7 +692,7 @@ function ProductRow({ item, sw, sh, isDark }: ProductRowProps) {
             { fontSize: sw(14), color: isDark ? "#9CA3AF" : "#6A7282" },
           ]}
         >
-          {item.details}
+          {item.details || " "}
         </Text>
         <View style={styles.productQtyPriceRow}>
           <Text
@@ -751,8 +716,6 @@ function ProductRow({ item, sw, sh, isDark }: ProductRowProps) {
     </View>
   );
 }
-
-// ─── SummaryRow ───────────────────────────────────────────────────────────────
 
 interface SummaryRowProps {
   label: string;
@@ -795,15 +758,11 @@ function SummaryRow({ label, amount, isTotal, sw, isDark }: SummaryRowProps) {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  // Header
   header: { flexDirection: "row", alignItems: "center" },
   headerTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 28 },
   headerSubtitle: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
-  // Status card
   statusRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -814,12 +773,15 @@ const styles = StyleSheet.create({
   statusBadgeText: {
     fontFamily: "Arial",
     fontWeight: "400",
-    color: "#FFFFFF",
     lineHeight: 16,
   },
-  // Timeline
-  timelineTrack: { position: "absolute", width: 2 },
-  timelineItemRow: { flexDirection: "row", alignItems: "center" },
+  timelineStep: { position: "relative" },
+  timelineConnector: {
+    position: "absolute",
+    width: 2,
+    marginLeft: -1,
+  },
+  timelineItemRow: { flexDirection: "row", alignItems: "flex-start" },
   timelineCircle: {
     borderWidth: 1.1,
     alignItems: "center",
@@ -828,10 +790,12 @@ const styles = StyleSheet.create({
   timelineDot: {},
   timelineTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 20 },
   timelineDate: { fontFamily: "Arial", fontWeight: "400", lineHeight: 16 },
-  // Items card
   itemsHeader: { borderBottomWidth: 1.1 },
   itemsHeaderText: { fontFamily: "Arial", fontWeight: "700", lineHeight: 27 },
-  // Product row
+  cardContent: {
+    paddingLeft: 22,
+    gap: 6,
+  },
   productRow: { flexDirection: "row", alignItems: "flex-start" },
   productImage: {
     alignItems: "center",
@@ -839,13 +803,23 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     flexShrink: 0,
   },
-  productDetails: { flex: 1 },
+  productImageAsset: {
+    width: "100%",
+    height: "100%",
+  },
+  productDetails: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "space-between",
+  },
   productTitle: { fontFamily: "Arial", fontWeight: "400", lineHeight: 24 },
   productSubtitle: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
   productQtyPriceRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    marginTop: 8,
+    gap: 12,
   },
   productQty: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
   productPrice: {
@@ -853,32 +827,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 24,
   },
-  // Card section header (shipping / payment)
   cardSectionHeader: { flexDirection: "row", alignItems: "center" },
   cardSectionTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 20 },
   addressLine: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
-  // Summary card
   summaryTitle: { fontFamily: "Arial", fontWeight: "700", lineHeight: 27 },
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
+    gap: 12,
   },
-  summaryLabel: { fontFamily: "Arial" },
-  summaryAmount: { fontFamily: "Arial" },
-  // Action buttons
-  actionRow: { flexDirection: "row" },
-  invoiceButton: {
-    flex: 1,
-    borderWidth: 1.1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  invoiceButtonText: { fontFamily: "Arial", fontWeight: "400", lineHeight: 20 },
-  buyAgainButton: { flex: 1, alignItems: "center", justifyContent: "center" },
-  buyAgainButtonText: {
-    fontFamily: "Arial",
-    fontWeight: "400",
-    lineHeight: 20,
-  },
+  summaryLabel: { fontFamily: "Arial", flex: 1 },
+  summaryAmount: { fontFamily: "Arial", textAlign: "right" },
 });

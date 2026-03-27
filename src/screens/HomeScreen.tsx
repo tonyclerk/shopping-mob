@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import {
   Dimensions,
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { addToCart } from "../services/cartService";
+import { auth, db } from "../services/firebase";
 import { getProducts } from "../services/productService";
 
 const { width: SW } = Dimensions.get("window");
@@ -67,6 +69,7 @@ type HomeProduct = {
   id: string;
   sellerId?: string;
   brand: string;
+  category?: string;
   title: string;
   description?: string;
   rating: number;
@@ -77,6 +80,23 @@ type HomeProduct = {
   stock?: string | null;
   image?: string;
   bg?: string;
+};
+
+type RecentPurchaseItem = {
+  id: string;
+  productId: string;
+  sellerId?: string;
+  title: string;
+  description?: string;
+  price?: number;
+  reviews?: number;
+  details: string;
+  status: string;
+  brand: string;
+  category: string;
+  rating: number;
+  image?: string;
+  bg: string;
 };
 
 type HomeScreenProps = {
@@ -358,6 +378,152 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const { isDark, toggleTheme } = useTheme();
   const t = getTheme(isDark);
   const [products, setProducts] = useState<HomeProduct[]>([]);
+  const [recentPurchases, setRecentPurchases] = useState<RecentPurchaseItem[]>(
+    [],
+  );
+  const [favouriteStores, setFavouriteStores] = useState<BrandItem[]>(
+    BRANDS_STORES,
+  );
+  const fallbackRecentPurchases: RecentPurchaseItem[] = BRANDS_PURCHASES.map(
+    (item) => ({
+      id: item.id,
+      productId: item.id,
+      sellerId: undefined,
+      title: item.name,
+      description: item.description,
+      price: undefined,
+      reviews: undefined,
+      details: item.description,
+      status: item.shippingTime,
+      brand: item.description.split("•")[0]?.trim() ?? "",
+      category: item.description.split("•")[1]?.trim() ?? "",
+      rating: item.rating,
+      image: typeof item.image === "string" ? item.image : undefined,
+      bg: item.bg,
+    }),
+  );
+
+  const normalizeOrderStatus = (status: string) => {
+    const value = status.trim().toLowerCase();
+    if (value === "delivered") return "Delivered";
+    if (value === "placed") return "Shipped";
+    if (value === "accepted") return "Processing";
+    if (value === "pending") return "Order Placed";
+    return "Order Placed";
+  };
+
+  const buildPurchaseDetails = (item: any) => {
+    const details: string[] = [];
+    if (item?.brand) details.push(String(item.brand));
+    if (item?.size) details.push(`Size: ${String(item.size)}`);
+    if (item?.color) details.push(`Color: ${String(item.color)}`);
+    return details.join(" • ");
+  };
+
+  const buildFavouriteStoresFromOrders = (
+    snapshot: Awaited<ReturnType<typeof getDocs>>,
+  ): BrandItem[] => {
+    const counts = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        count: number;
+        product?: HomeProduct;
+        category?: string;
+      }
+    >();
+
+    snapshot.docs.forEach((docSnapshot) => {
+      const order: any = docSnapshot.data();
+      if (!Array.isArray(order?.items)) {
+        return;
+      }
+
+      order.items.forEach((item: any) => {
+        const rawName = String(item?.brand ?? "").trim();
+        if (!rawName) {
+          return;
+        }
+
+        const key = rawName.toLowerCase();
+        const productId = String(item?.productId ?? item?.id ?? "").trim();
+        const productMatch = products.find((product) => {
+          if (productId.length > 0 && product.id === productId) {
+            return true;
+          }
+
+          return product.brand.trim().toLowerCase() === key;
+        });
+
+        const existing = counts.get(key);
+        if (existing) {
+          existing.count += Number(item?.quantity ?? 1);
+          if (!existing.product && productMatch) {
+            existing.product = productMatch;
+          }
+          if (!existing.category && productMatch?.category) {
+            existing.category = productMatch.category;
+          }
+          return;
+        }
+
+        counts.set(key, {
+          id: key.replace(/\s+/g, "-"),
+          name: rawName,
+          count: Number(item?.quantity ?? 1),
+          product: productMatch,
+          category: productMatch?.category,
+        });
+      });
+    });
+
+    return Array.from(counts.values())
+      .sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return String(a?.name ?? "").localeCompare(String(b?.name ?? ""));
+      })
+      .slice(0, 6)
+      .map((entry, index) => ({
+        id: entry.id || `${entry.name}-${index}`,
+        name: entry.name,
+        rating: Number(entry.product?.rating ?? 4.7),
+        description:
+          entry.category && entry.category.trim().length > 0
+            ? `${entry.count} orders - ${entry.category}`
+            : `${entry.count} orders from your history`,
+        shippingTime:
+          entry.count === 1 ? "Ordered once" : `Ordered ${entry.count} times`,
+        free: entry.count >= 2,
+        bg: entry.product?.bg || BRANDS_STORES[index % BRANDS_STORES.length].bg,
+        image:
+          entry.product?.image ||
+          BRANDS_STORES[index % BRANDS_STORES.length].image,
+      }));
+  };
+
+  const openMonthlyOffer = (item: BrandItem) => {
+    if (!navigation) return;
+
+    if (item.id === "1") {
+      navigation.navigate("OfferCollection", { offerKey: "handbags" });
+      return;
+    }
+
+    if (item.id === "2") {
+      navigation.navigate("OfferCollection", { offerKey: "footwear" });
+      return;
+    }
+
+    if (item.id === "3") {
+      navigation.navigate("OfferCollection", { offerKey: "watches" });
+      return;
+    }
+
+    if (item.id === "4") {
+      navigation.navigate("OfferCollection", { offerKey: "mens-suits" });
+    }
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -368,6 +534,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             id: String(item.id ?? ""),
             sellerId: item.sellerId == null ? undefined : String(item.sellerId),
             brand: String(item.brand ?? ""),
+            category: item.category == null ? undefined : String(item.category),
             title: String(item.title ?? ""),
             description:
               item.description == null ? undefined : String(item.description),
@@ -391,6 +558,73 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
     fetchProducts();
   }, []);
+
+  useEffect(() => {
+    const fetchRecentPurchases = async () => {
+      const user = auth.currentUser;
+      if (!user) {
+        setRecentPurchases([]);
+        setFavouriteStores(BRANDS_STORES);
+        return;
+      }
+
+      try {
+        const ordersRef = query(
+          collection(db, "users", user.uid, "orders"),
+          orderBy("createdAt", "desc"),
+        );
+        const snapshot = await getDocs(ordersRef);
+
+        const flattenedItems: RecentPurchaseItem[] = snapshot.docs.flatMap(
+          (docSnapshot) => {
+            const order: any = docSnapshot.data();
+            const status = normalizeOrderStatus(String(order?.status ?? ""));
+
+            if (!Array.isArray(order?.items)) {
+              return [];
+            }
+
+            return order.items.map((item: any, index: number) => {
+              const productId = String(item?.productId ?? item?.id ?? "").trim();
+              const productMatch = products.find(
+                (product) => product.id === productId,
+              );
+
+              return {
+                id: `${docSnapshot.id}-${index}`,
+                productId,
+                sellerId: productMatch?.sellerId,
+                title: String(item?.title ?? productMatch?.title ?? "Purchased item"),
+                description:
+                  item?.description == null
+                    ? productMatch?.description
+                    : String(item.description),
+                price: Number(item?.price ?? productMatch?.price ?? 0),
+                reviews: Number(productMatch?.reviews ?? 0),
+                details: buildPurchaseDetails(item),
+                status,
+                brand: String(item?.brand ?? productMatch?.brand ?? "").trim(),
+                category: String((productMatch as any)?.category ?? "").trim(),
+                rating: Number(productMatch?.rating ?? 0),
+                image: String(item?.image ?? productMatch?.image ?? "").trim(),
+                bg: String(productMatch?.bg ?? "#1f2937"),
+              };
+            });
+          },
+        );
+
+        setRecentPurchases(flattenedItems.slice(0, 10));
+        const rankedStores = buildFavouriteStoresFromOrders(snapshot);
+        setFavouriteStores(
+          rankedStores.length > 0 ? rankedStores : BRANDS_STORES,
+        );
+      } catch (error) {
+        console.log(error);
+      }
+    };
+
+    fetchRecentPurchases();
+  }, [products]);
   // ── Header ─────────────────────────────────────────────────────────────────
   function Header() {
     return (
@@ -638,13 +872,20 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   }
 
   // ── Brand Card ─────────────────────────────────────────────────────────────
-  function BrandCard({ item }: { item: BrandItem }) {
+  function BrandCard({
+    item,
+    onPress,
+  }: {
+    item: BrandItem;
+    onPress?: () => void;
+  }) {
     return (
       <TouchableOpacity
         style={[
           styles.brandCard,
           { backgroundColor: t.card, borderColor: t.cardBorder },
         ]}
+        onPress={onPress}
         activeOpacity={0.9}
       >
         <View style={[styles.brandImageBox, { backgroundColor: item.bg }]}>
@@ -713,13 +954,107 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     );
   }
 
+  function RecentPurchaseCard({ item }: { item: RecentPurchaseItem }) {
+    const hasImage = Boolean(item.image && item.image.trim().length > 0);
+
+    return (
+      <TouchableOpacity
+        style={[
+          styles.brandCard,
+          { backgroundColor: t.card, borderColor: t.cardBorder },
+        ]}
+        onPress={() =>
+          navigation &&
+          navigation.navigate("ProductDetail", {
+            product: {
+              id: item.productId,
+              sellerId: item.sellerId,
+              title: item.title,
+              description: item.description,
+              brand: item.brand,
+              image: item.image ?? "",
+              price: item.price ?? 0,
+              category: item.category,
+              rating: item.rating,
+              reviews: item.reviews ?? 0,
+            },
+            id: item.productId,
+            sellerId: item.sellerId,
+            title: item.title,
+            description: item.description,
+            brand: item.brand,
+            image: item.image ?? "",
+            price: item.price ?? 0,
+            category: item.category,
+            rating: item.rating,
+            reviews: item.reviews ?? 0,
+          })
+        }
+        activeOpacity={0.9}
+      >
+        <View style={[styles.brandImageBox, { backgroundColor: item.bg }]}>
+          {hasImage ? (
+            <Image
+              source={{ uri: item.image }}
+              style={styles.brandImage}
+              resizeMode="cover"
+            />
+          ) : null}
+          <View style={styles.purchaseStatusBadge}>
+            <Text style={styles.purchaseStatusText}>{item.status}</Text>
+          </View>
+        </View>
+
+        <View style={styles.brandInfo}>
+          <Text
+            style={[styles.productBrand, { color: t.textSecondary }]}
+            numberOfLines={1}
+          >
+            {item.brand || "Unknown Brand"}
+          </Text>
+          <Text
+            style={[styles.brandName, { color: t.textPrimary }]}
+            numberOfLines={1}
+          >
+            {item.title}
+          </Text>
+          <Text
+            style={[styles.brandDesc, { color: t.textSecondary }]}
+            numberOfLines={1}
+          >
+            {item.category || item.details || "Purchased item"}
+          </Text>
+          <View style={styles.purchaseMetaRow}>
+            <Ionicons name="star" size={12} color="#D4AF37" />
+            <Text style={[styles.purchaseMetaText, { color: t.textSecondary }]}>
+              {item.rating > 0 ? item.rating.toFixed(1) : "No rating"}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
   // ── Brand Section ──────────────────────────────────────────────────────────
-  function BrandSection({ title, data }: { title: string; data: BrandItem[] }) {
+  function BrandSection({
+    title,
+    data,
+    onBrandPress,
+    onSeeAll,
+  }: {
+    title: string;
+    data: BrandItem[];
+    onBrandPress?: (item: BrandItem) => void;
+    onSeeAll?: () => void;
+  }) {
+    const openFeaturedBrands = () =>
+      navigation && navigation.navigate("FeaturedBrands");
+
     return (
       <View style={{ marginTop: 32 }}>
         <SectionHeader
           title={title}
-          onSeeAll={() => navigation && navigation.navigate("FeaturedBrands")}
+          onSeeAll={onSeeAll ?? openFeaturedBrands}
         />
         <FlatList
           data={data}
@@ -728,7 +1063,12 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           keyExtractor={(item: BrandItem) => item.id}
           contentContainerStyle={{ paddingHorizontal: 4 }}
           renderItem={({ item }: { item: BrandItem }) => (
-            <BrandCard item={item} />
+            <BrandCard
+              item={item}
+              onPress={
+                onBrandPress ? () => onBrandPress(item) : undefined
+              }
+            />
           )}
           style={{ marginTop: 16 }}
         />
@@ -809,16 +1149,66 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             />
           </View>
 
-          <BrandSection title="Featured Brands" data={BRANDS_FEATURED} />
-          <BrandSection title="Your Favourite Stores" data={BRANDS_STORES} />
-          <BrandSection title="Recent Purchases" data={BRANDS_PURCHASES} />
+          <BrandSection
+            title="Featured Brands"
+            data={BRANDS_FEATURED}
+            onSeeAll={() =>
+              navigation &&
+              navigation.navigate("FeaturedBrands", {
+                view: "brands",
+                headerTitle: "Featured Brands",
+              })
+            }
+            onBrandPress={(item) =>
+              navigation &&
+              navigation.navigate("FeaturedBrands", {
+                brand: item.name,
+                headerTitle: item.name,
+                view: "products",
+              })
+            }
+          />
+          <BrandSection
+            title="Your Favourite Stores"
+            data={favouriteStores}
+            onBrandPress={(item) =>
+              navigation &&
+              navigation.navigate("FeaturedBrands", {
+                brand: item.name,
+                headerTitle: item.name,
+                view: "products",
+              })
+            }
+          />
+
+          <View style={{ marginTop: 32 }}>
+            <SectionHeader
+              title="Recent Purchases"
+              onSeeAll={() => navigation && navigation.navigate("MyOrders")}
+            />
+            <FlatList
+              data={
+                recentPurchases.length > 0
+                  ? recentPurchases
+                  : fallbackRecentPurchases
+              }
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item: RecentPurchaseItem) => item.id}
+              contentContainerStyle={{ paddingHorizontal: 4 }}
+              renderItem={({ item }: { item: RecentPurchaseItem }) => (
+                <RecentPurchaseCard item={item} />
+              )}
+              style={{ marginTop: 16 }}
+            />
+          </View>
 
           {/* Monthly Offers */}
           <View style={{ marginTop: 32 }}>
             <SectionHeader
               title="Monthly offers 💥"
               onSeeAll={() =>
-                navigation && navigation.navigate("FeaturedBrands")
+                navigation && navigation.navigate("MonthlyOffers")
               }
             />
             <FlatList
@@ -828,7 +1218,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               keyExtractor={(item: BrandItem) => item.id}
               contentContainerStyle={{ paddingHorizontal: 4 }}
               renderItem={({ item }: { item: BrandItem }) => (
-                <BrandCard item={item} />
+                <BrandCard item={item} onPress={() => openMonthlyOffer(item)} />
               )}
               style={{ marginTop: 16 }}
             />
@@ -1071,6 +1461,28 @@ const styles = StyleSheet.create({
     margin: 8,
   },
   freeText: { fontSize: 10, fontWeight: "700" as const, color: "#000" },
+  purchaseStatusBadge: {
+    backgroundColor: "rgba(17,24,39,0.82)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 100,
+    margin: 8,
+  },
+  purchaseStatusText: {
+    fontSize: 10,
+    fontWeight: "700" as const,
+    color: "#FFFFFF",
+  },
+  purchaseMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+    gap: 4,
+  },
+  purchaseMetaText: {
+    fontSize: 12,
+    fontWeight: "600" as const,
+  },
   brandInfo: { paddingHorizontal: 12, paddingBottom: 12 },
   brandNameRow: {
     flexDirection: "row",

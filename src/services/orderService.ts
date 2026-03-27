@@ -8,7 +8,14 @@ import {
 } from "firebase/firestore";
 import { db, auth } from "./firebase";
 
-export const placeOrder = async (shipping: any) => {
+type PlaceOrderInput = {
+  subtotal?: number;
+  shippingCost?: number;
+  tax?: number;
+  total?: number;
+};
+
+export const placeOrder = async (pricing: PlaceOrderInput = {}) => {
   const user = auth.currentUser;
   if (!user) throw new Error("User not logged in");
 
@@ -47,15 +54,24 @@ export const placeOrder = async (shipping: any) => {
     }),
   );
 
-  const total = items.reduce(
+  const calculatedSubtotal = items.reduce(
     (sum: number, item: any) => sum + item.price * item.quantity,
     0
   );
+  const subtotal = Number(pricing.subtotal ?? calculatedSubtotal);
+  const shippingCost = Number(pricing.shippingCost ?? 0);
+  const tax = Number(pricing.tax ?? 0);
+  const total = Number(pricing.total ?? subtotal + shippingCost + tax);
+  const orderNumber = `#LX-${Date.now().toString().slice(-6)}`;
 
   const ordersRef = collection(db, "users", user.uid, "orders");
 
-  await addDoc(ordersRef, {
+  const orderRef = await addDoc(ordersRef, {
     items,
+    orderNumber,
+    subtotal,
+    shippingCost,
+    tax,
     total,
     status: "placed",
     createdAt: new Date(),
@@ -65,4 +81,9 @@ export const placeOrder = async (shipping: any) => {
   for (const item of cartSnapshot.docs) {
     await deleteDoc(doc(db, "users", user.uid, "cart", item.id));
   }
+
+  return {
+    id: orderRef.id,
+    orderNumber,
+  };
 };
