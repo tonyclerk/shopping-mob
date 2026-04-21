@@ -15,7 +15,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 import { auth, db } from "../services/firebase";
 
-type OrderStatus = "Placed" | "Processing" | "Shipped" | "Delivered";
+type OrderStatus =
+  | "Placed"
+  | "Processing"
+  | "Shipped"
+  | "Delivered"
+  | "Cancelled";
 
 interface OrderData {
   orderId: string;
@@ -35,6 +40,7 @@ const STATUS_EMOJI: Record<OrderStatus, string> = {
   Processing: "R",
   Shipped: "S",
   Delivered: "D",
+  Cancelled: "C",
 };
 
 function normalizeStatus(status: string): OrderStatus {
@@ -44,6 +50,7 @@ function normalizeStatus(status: string): OrderStatus {
   if (value === "placed") return "Placed";
   if (value === "delivered") return "Delivered";
   if (value === "shipped") return "Shipped";
+  if (value === "cancelled" || value === "canceled") return "Cancelled";
   if (value === "processing") return "Processing";
   return "Processing";
 }
@@ -70,6 +77,14 @@ function getStatusColors(status: OrderStatus) {
       statusColor: "#155DFC",
       statusBgColor: "#EFF6FF",
       statusBorderColor: "#DBEAFE",
+    };
+  }
+
+  if (status === "Cancelled") {
+    return {
+      statusColor: "#DC2626",
+      statusBgColor: "#FEF2F2",
+      statusBorderColor: "#FEE2E2",
     };
   }
 

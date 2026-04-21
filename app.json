@@ -10,7 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.scool.shoppingapp"
+      "bundleIdentifier": "com.scool.shoppingapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -49,6 +52,7 @@
       "eas": {
         "projectId": "988131a2-2a71-4c9a-acb9-4129a48ec82c"
       }
-    }
+    },
+    "owner": "scool"
   }
 }

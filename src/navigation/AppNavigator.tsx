@@ -23,8 +23,8 @@ import MonthlyOffersScreen from "../screens/MonthlyOffersScreen";
 import { MyOrdersScreen } from "../screens/MyOrdersScreen";
 import { NotificationsListScreen } from "../screens/NotificationsListScreen";
 import { NotificationsScreen } from "../screens/NotificationsScreen";
-import OrderConfirmedScreen from "../screens/OrderConfirmedScreen";
 import OfferCollectionScreen from "../screens/OfferCollectionScreen";
+import OrderConfirmedScreen from "../screens/OrderConfirmedScreen";
 import { OrderDetailScreen } from "../screens/OrderDetailScreen";
 import { PaymentMethodsScreen } from "../screens/PaymentMethodsScreen";
 import { PaymentScreen } from "../screens/PaymentScreen";
@@ -32,6 +32,7 @@ import { PreferencesScreen } from "../screens/PreferencesScreen";
 import PrivacyPolicyScreen from "../screens/PrivacyScreen";
 import ProductDetailScreen from "../screens/ProductDetailScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
+import { ReturnScreen } from "../screens/Returnscreen";
 import { SearchScreen } from "../screens/SearchScreen";
 import ShoesCollectionScreen from "../screens/ShoesCollectionScreen";
 import { SignupScreen } from "../screens/SignupScreen";
@@ -104,6 +105,12 @@ export type RootStackParamList = {
         date?: string;
         price?: number;
         status?: string;
+      }
+    | undefined;
+  Return:
+    | {
+        order?: any;
+        orderId?: string;
       }
     | undefined;
   NotificationsList: undefined;
@@ -283,6 +290,11 @@ export function AppNavigator() {
       <Stack.Screen
         name="OrderDetail"
         component={OrderDetailScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Return"
+        component={ReturnScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen

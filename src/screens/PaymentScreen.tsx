@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -10,12 +11,13 @@ import {
   TextInput,
   TouchableOpacity,
   useWindowDimensions,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PayPalButton } from "../components/PayPalButton";
 import { useTheme } from "../context/ThemeContext";
 import { placeOrder } from "../services/orderService";
-import { calculateOrderPricing } from "../utils/orderPricing.ts";
+import { calculateOrderPricing } from "../utils/orderPricing";
 import { CartItem } from "./CartScreen";
 // Uncomment when using React Navigation:
 // import { useNavigation } from '@react-navigation/native';
@@ -40,7 +42,7 @@ type PaymentScreenProps = {
   };
 };
 
-type PaymentMethod = "Credit Card" | "PayPal";
+type PaymentMethod = "Credit Card" | "PayPal" | "Cash on Delivery";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -60,32 +62,95 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
 
   const [selectedMethod, setSelectedMethod] =
     useState<PaymentMethod>("Credit Card");
-  const [cardNumber, setCardNumber] = useState("0000 0000 0000 0000");
-  const [expiry, setExpiry] = useState("MM/YY");
-  const [cvc, setCvc] = useState("123");
-  const [cardHolder, setCardHolder] = useState("John Doe");
+  const [cardNumber, setCardNumber] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [cvc, setCvc] = useState("");
+  const [cardHolder, setCardHolder] = useState("");
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
-  const shippingCost = route?.params?.shippingCost ?? pricingSummary.shippingCost;
+  const shippingCost =
+    route?.params?.shippingCost ?? pricingSummary.shippingCost;
   const estimatedTax = route?.params?.tax ?? pricingSummary.tax;
   const total = route?.params?.total ?? pricingSummary.total;
 
   const handlePay = () => {
-    // Mirrors Flutter's _showSuccessDialog → pushAndRemoveUntil to OrderConfirmedScreen
-    const orderNumber = `#LX-${Date.now().toString().slice(-6)}`;
-    // navigation.reset({ index: 0, routes: [{ name: 'OrderConfirmed', params: { orderNumber } }] });
+    if (selectedMethod === "Credit Card") {
+      // Validate card details
+      if (!cardNumber || !expiry || !cvc || !cardHolder) {
+        Alert.alert("Error", "Please fill in all card details");
+        return;
+      }
+      handlePaymentSuccess();
+    } else if (selectedMethod === "Cash on Delivery") {
+      handlePaymentSuccess();
+    }
+    // PayPal is handled separately via the PayPalButton component
   };
 
-  const handlePaymentSuccess = async () => {
+  const handlePayPalSuccess = async (paypalResult: any) => {
     try {
+      setPaymentLoading(true);
+      setPaymentError(null);
+
+      // Place the order with PayPal payment info
       await placeOrder({
         subtotal,
         shippingCost,
         tax: estimatedTax,
         total,
       });
-      navigation?.replace("OrderConfirmed");
-    } catch (err) {
-      console.log(err);
+
+      // Show success alert
+      Alert.alert(
+        "Payment Successful",
+        `PayPal Transaction ID: ${paypalResult.transactionId}`,
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              navigation?.replace("OrderConfirmed", {
+                paymentMethod: "PayPal",
+                transactionId: paypalResult.transactionId,
+              });
+            },
+          },
+        ],
+      );
+    } catch (err: any) {
+      console.error("Error in PayPal payment success handler:", err);
+      setPaymentError(err.message || "Failed to process payment");
+      Alert.alert("Error", err.message || "Failed to process payment");
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
+  const handlePayPalError = (error: string) => {
+    setPaymentError(error);
+    Alert.alert("Payment Error", error);
+  };
+
+  const handlePaymentSuccess = async () => {
+    try {
+      setPaymentLoading(true);
+      setPaymentError(null);
+
+      await placeOrder({
+        subtotal,
+        shippingCost,
+        tax: estimatedTax,
+        total,
+      });
+      navigation?.replace("OrderConfirmed", {
+        paymentMethod: selectedMethod,
+      });
+    } catch (err: any) {
+      console.error("Error in payment success handler:", err);
+      setPaymentError(err.message || "Failed to process payment");
+      Alert.alert("Error", err.message || "Failed to process payment");
+    } finally {
+      setPaymentLoading(false);
     }
   };
 
@@ -248,6 +313,18 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
               isDark={isDark}
             />
 
+            <View style={{ height: sh(15.99) }} />
+
+            <PaymentOption
+              title="Cash on Delivery"
+              isSelected={selectedMethod === "Cash on Delivery"}
+              onPress={() => setSelectedMethod("Cash on Delivery")}
+              showCardIcons={false}
+              sw={sw}
+              sh={sh}
+              isDark={isDark}
+            />
+
             <View style={{ height: sh(32) }} />
 
             {/* Card details form (shown only for Credit Card) */}
@@ -305,8 +382,95 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
               </>
             )}
 
+            {/* PayPal button (shown only for PayPal) */}
+            {selectedMethod === "PayPal" && (
+              <>
+                <View style={{ height: sh(16) }} />
+                <PayPalButton
+                  amount={total}
+                  currency="USD"
+                  orderId={`order_${Date.now()}`}
+                  onSuccess={handlePayPalSuccess}
+                  onError={handlePayPalError}
+                  isLoading={paymentLoading}
+                  isDark={isDark}
+                  sw={sw}
+                  sh={sh}
+                  style={{
+                    width: "100%",
+                    paddingHorizontal: sw(0),
+                  }}
+                />
+                {paymentError && (
+                  <View style={{ height: sh(16) }}>
+                    <Text
+                      style={{
+                        color: "#EF4444",
+                        fontSize: sw(12),
+                        marginTop: sh(8),
+                        textAlign: "center",
+                      }}
+                    >
+                      {paymentError}
+                    </Text>
+                  </View>
+                )}
+                <View style={{ height: sh(32) }} />
+              </>
+            )}
+
             {/* Action buttons row */}
-            <View style={styles.actionRow}>
+            {selectedMethod !== "PayPal" && (
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  onPress={() => navigation?.goBack()}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text
+                    style={[
+                      styles.backText,
+                      {
+                        fontSize: sw(16),
+                        color: isDark ? "#9CA3AF" : "#6A7282",
+                      },
+                    ]}
+                  >
+                    ← Back
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handlePay}
+                  disabled={paymentLoading}
+                  style={[
+                    styles.payButton,
+                    {
+                      paddingHorizontal: sw(32),
+                      paddingVertical: sh(13.5),
+                      borderRadius: 14,
+                      backgroundColor: isDark ? "#F9FAFB" : "#111827",
+                      opacity: paymentLoading ? 0.6 : 1,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={[
+                      styles.payButtonText,
+                      {
+                        fontSize: sw(14),
+                        color: isDark ? "#111827" : "#FFFFFF",
+                      },
+                    ]}
+                  >
+                    Pay ${total.toFixed(2)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Back button for PayPal (since PayPal button handles the payment) */}
+            {selectedMethod === "PayPal" && (
               <TouchableOpacity
                 onPress={() => navigation?.goBack()}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -320,30 +484,7 @@ export function PaymentScreen({ route, navigation }: PaymentScreenProps) {
                   ← Back
                 </Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={handlePaymentSuccess}
-                style={[
-                  styles.payButton,
-                  {
-                    paddingHorizontal: sw(32),
-                    paddingVertical: sh(13.5),
-                    borderRadius: 14,
-                    backgroundColor: isDark ? "#F9FAFB" : "#111827",
-                  },
-                ]}
-                activeOpacity={0.85}
-              >
-                <Text
-                  style={[
-                    styles.payButtonText,
-                    { fontSize: sw(14), color: isDark ? "#111827" : "#FFFFFF" },
-                  ]}
-                >
-                  Pay ${total.toFixed(2)}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            )}
           </View>
 
           <View style={{ height: sh(31.99) }} />

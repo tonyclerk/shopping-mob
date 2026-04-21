@@ -1,54 +1,25 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import React, { useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import React, { useState, useCallback } from "react";
 import {
-  Alert,
-  Platform,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  TouchableOpacity,
-  useWindowDimensions,
-  View
+    Alert,
+    Platform,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    ToastAndroid,
+    TouchableOpacity,
+    useWindowDimensions,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 import type { RootStackParamList } from "../navigation/AppNavigator";
+import { deleteAddress, getAllAddresses, type Address } from "../services/addressService";
 
-// Replace with your actual navigation type (e.g. NativeStackNavigationProp)
-// import { useNavigation } from '@react-navigation/native';
-
-interface Address {
-  id: string;
-  title: string;
-  name: string;
-  street: string;
-  city: string;
-  phone: string;
-  isDefault: boolean;
-}
-
-const INITIAL_ADDRESSES: Address[] = [
-  {
-    id: "1",
-    title: "Home",
-    name: "Jane Doe",
-    street: "123 Luxury Lane, Apt 4B",
-    city: "Beverly Hills, CA 90210",
-    phone: "+1 (555) 123-4567",
-    isDefault: true,
-  },
-  {
-    id: "2",
-    title: "Office",
-    name: "Jane Doe (Work)",
-    street: "456 Corporate Blvd, Suite 200",
-    city: "Los Angeles, CA 90071",
-    phone: "+1 (555) 987-6543",
-    isDefault: false,
-  },
-];
+// Empty initial addresses - users will add their own
+const INITIAL_ADDRESSES: Address[] = [];
 
 const showToast = (message: string, color?: string) => {
   if (Platform.OS === "android") {
@@ -72,10 +43,42 @@ export default function AddressesScreen({ navigation }: AddressesScreenProps) {
   const sh = (val: number) => val * (screenHeight / 956);
 
   const [addresses, setAddresses] = useState<Address[]>(INITIAL_ADDRESSES);
+  const [loading, setLoading] = useState(true);
 
-  const handleDelete = (id: string) => {
-    setAddresses((prev) => prev.filter((addr) => addr.id !== id));
-    showToast("Address deleted");
+  // Load addresses from Firebase
+  const loadAddresses = useCallback(async () => {
+    try {
+      setLoading(true);
+      const loadedAddresses = await getAllAddresses();
+      setAddresses(loadedAddresses);
+    } catch (error) {
+      console.error("Failed to load addresses:", error);
+      showToast("Failed to load addresses");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Load addresses when screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      loadAddresses();
+    }, [loadAddresses]),
+  );
+
+  const handleDelete = async (id: string) => {
+    try {
+      const success = await deleteAddress(id);
+      if (success) {
+        setAddresses((prev) => prev.filter((addr) => addr.id !== id));
+        showToast("Address deleted successfully");
+      } else {
+        showToast("Failed to delete address");
+      }
+    } catch (error) {
+      console.error("Delete error:", error);
+      showToast("Failed to delete address");
+    }
   };
 
   const handleEdit = (address: Address) => {
@@ -153,63 +156,105 @@ export default function AddressesScreen({ navigation }: AddressesScreenProps) {
       </View>
 
       {/* Address List */}
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: sw(15.99),
-          paddingVertical: sh(16),
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {addresses.map((address, index) => (
-          <View key={address.id}>
-            <AddressCard
-              address={address}
-              isDark={isDark}
-              sw={sw}
-              sh={sh}
-              onEdit={() => handleEdit(address)}
-              onDelete={() => handleDelete(address.id)}
-            />
-            {index < addresses.length - 1 && (
-              <View style={{ height: sh(15.99) }} />
-            )}
-          </View>
-        ))}
-
-        <View style={{ height: sh(15.99) }} />
-
-        {/* Add New Address Button */}
-        <TouchableOpacity
-          onPress={handleAddNew}
-          style={[
-            styles.addNewButton,
-            {
-              height: sh(58.18),
-              borderRadius: sw(16),
-              backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
-              borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
-            },
-          ]}
+      {loading ? (
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
         >
           <Text
+            style={{
+              fontSize: 16,
+              color: isDark ? "#D1D5DB" : "#6A7282",
+            }}
+          >
+            Loading addresses...
+          </Text>
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: sw(15.99),
+            paddingVertical: sh(16),
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          {addresses.length === 0 ? (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: "center",
+                alignItems: "center",
+                paddingVertical: sh(100),
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 16,
+                  color: isDark ? "#9CA3AF" : "#6A7282",
+                  marginBottom: 20,
+                }}
+              >
+                No addresses saved yet
+              </Text>
+            </View>
+          ) : (
+            <>
+              {addresses.map((address, index) => (
+                <View key={address.id}>
+                  <AddressCard
+                    address={address}
+                    isDark={isDark}
+                    sw={sw}
+                    sh={sh}
+                    onEdit={() => handleEdit(address)}
+                    onDelete={() => handleDelete(address.id)}
+                  />
+                  {index < addresses.length - 1 && (
+                    <View style={{ height: sh(15.99) }} />
+                  )}
+                </View>
+              ))}
+            </>
+          )}
+
+          <View style={{ height: sh(15.99) }} />
+
+          {/* Add New Address Button */}
+          <TouchableOpacity
+            onPress={handleAddNew}
             style={[
-              styles.addNewIcon,
-              { fontSize: sw(20), color: isDark ? "#D1D5DB" : "#99A1AF" },
+              styles.addNewButton,
+              {
+                height: sh(58.18),
+                borderRadius: sw(16),
+                backgroundColor: isDark ? "#1E1E1E" : "#FFFFFF",
+                borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+              },
             ]}
           >
-            +
-          </Text>
-          <View style={{ width: sw(8) }} />
-          <Text
-            style={[
-              styles.addNewText,
-              { fontSize: sw(16), color: isDark ? "#D1D5DB" : "#99A1AF" },
-            ]}
-          >
-            Add New Address
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
+            <Text
+              style={[
+                styles.addNewIcon,
+                { fontSize: sw(20), color: isDark ? "#D1D5DB" : "#99A1AF" },
+              ]}
+            >
+              +
+            </Text>
+            <View style={{ width: sw(8) }} />
+            <Text
+              style={[
+                styles.addNewText,
+                { fontSize: sw(16), color: isDark ? "#D1D5DB" : "#99A1AF" },
+              ]}
+            >
+              Add New Address
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

@@ -408,6 +408,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     if (value === "delivered") return "Delivered";
     if (value === "placed") return "Shipped";
     if (value === "accepted") return "Processing";
+    if (value === "cancelled" || value === "canceled") return "Cancelled";
     if (value === "pending") return "Order Placed";
     return "Order Placed";
   };

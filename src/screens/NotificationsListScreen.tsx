@@ -66,6 +66,7 @@ function normalizeStatus(status: string): string {
   if (value === "placed") return "Placed";
   if (value === "delivered") return "Delivered";
   if (value === "shipped") return "Shipped";
+  if (value === "cancelled" || value === "canceled") return "Cancelled";
   if (value === "processing") return "Processing";
   return "Processing";
 }

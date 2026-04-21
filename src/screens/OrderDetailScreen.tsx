@@ -1,7 +1,8 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
   Image,
   ScrollView,
   StatusBar,
@@ -15,7 +16,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 import { auth, db } from "../services/firebase";
 
-type OrderStatus = "Placed" | "Processing" | "Shipped" | "Delivered";
+type OrderStatus =
+  | "Placed"
+  | "Processing"
+  | "Shipped"
+  | "Delivered"
+  | "Cancelled";
 
 interface TimelineStep {
   title: OrderStatus;
@@ -31,6 +37,14 @@ interface ProductItem {
   image: string;
 }
 
+const CANCELLATION_REASON_OPTIONS = [
+  "Ordered by mistake",
+  "Found a better price",
+  "Delivery is taking too long",
+  "Need to change shipping details",
+  "Other",
+];
+
 function normalizeStatus(status: string): OrderStatus {
   const value = status.trim().toLowerCase();
   if (value === "pending") return "Processing";
@@ -38,6 +52,7 @@ function normalizeStatus(status: string): OrderStatus {
   if (value === "placed") return "Placed";
   if (value === "delivered") return "Delivered";
   if (value === "shipped") return "Shipped";
+  if (value === "cancelled" || value === "canceled") return "Cancelled";
   if (value === "processing") return "Processing";
   return "Processing";
 }
@@ -51,6 +66,9 @@ function getStatusBadgeColors(status: OrderStatus) {
   }
   if (status === "Processing") {
     return { backgroundColor: "#155DFC", textColor: "#FFFFFF" };
+  }
+  if (status === "Cancelled") {
+    return { backgroundColor: "#DC2626", textColor: "#FFFFFF" };
   }
   return { backgroundColor: "#7C3AED", textColor: "#FFFFFF" };
 }
@@ -92,6 +110,7 @@ export function OrderDetailScreen() {
   const { isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [order, setOrder] = useState<any>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const sw = (v: number) => v * (screenWidth / 440);
   const sh = (v: number) => v * (screenHeight / 956);
@@ -124,6 +143,10 @@ export function OrderDetailScreen() {
   const status = normalizeStatus(String(order?.status ?? "pending"));
   const statusBadge = getStatusBadgeColors(status);
   const timelineSteps = buildTimelineSteps(order, status);
+  const isDelivered = status === "Delivered";
+  const isShipped = status === "Shipped";
+  const isCancelled = status === "Cancelled";
+  const cancelDisabled = isShipped || isCancelled || isCancelling;
 
   const items: ProductItem[] = Array.isArray(order?.items)
     ? order.items.map((item: any) => ({
@@ -154,6 +177,65 @@ export function OrderDetailScreen() {
   const subtotal = Number(order?.subtotal ?? calculatedSubtotal);
   const shipping = Number(order?.shippingCost ?? 0);
   const tax = Number(order?.tax ?? 0);
+
+  const cancelOrderWithReason = async (reason: string) => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      setIsCancelling(true);
+      const orderRef = doc(db, "users", user.uid, "orders", orderId);
+      await updateDoc(orderRef, {
+        status: "cancelled",
+        cancelledAt: new Date(),
+        cancellationReasons: [reason],
+      });
+      setOrder((prev: any) => ({
+        ...(prev || {}),
+        status: "cancelled",
+        cancelledAt: new Date(),
+        cancellationReasons: [reason],
+      }));
+      Alert.alert("Order Cancelled", "Your order has been cancelled.");
+    } catch (error) {
+      console.log("Failed to cancel order:", error);
+      Alert.alert(
+        "Unable to Cancel",
+        "We couldn't cancel this order right now. Please try again.",
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const handleCancelOrder = () => {
+    if (!order || !orderId || cancelDisabled) return;
+
+    const reasonButtons = CANCELLATION_REASON_OPTIONS.map((reason) => ({
+      text: reason,
+      onPress: () => {
+        Alert.alert(
+          "Confirm Cancellation",
+          `Reason: ${reason}\n\nAre you sure you want to cancel this order?`,
+          [
+            { text: "No", style: "cancel" },
+            {
+              text: "Yes, Cancel",
+              style: "destructive",
+              onPress: () => {
+                void cancelOrderWithReason(reason);
+              },
+            },
+          ],
+        );
+      },
+    }));
+
+    Alert.alert("Select Cancellation Reason", "Please choose a reason.", [
+      ...reasonButtons,
+      { text: "Back", style: "cancel" },
+    ]);
+  };
 
   return (
     <SafeAreaView
@@ -478,6 +560,70 @@ export function OrderDetailScreen() {
             isDark={isDark}
           />
         </View>
+
+        <View style={{ height: sh(16) }} />
+
+        {!isDelivered ? (
+          <>
+            <Text
+              style={[
+                styles.cancelNoteText,
+                {
+                  fontSize: sw(12),
+                  color: isDark ? "#FCA5A5" : "#991B1B",
+                  marginBottom: sh(10),
+                },
+              ]}
+            >
+              Note: After shipping, this order cannot be cancelled.
+            </Text>
+            <TouchableOpacity
+              onPress={handleCancelOrder}
+              disabled={cancelDisabled}
+              style={[
+                styles.returnButton,
+                {
+                  height: sh(48),
+                  borderRadius: 1000,
+                  backgroundColor: "#DC2626",
+                  opacity: cancelDisabled ? 0.55 : 1,
+                },
+              ]}
+              activeOpacity={0.85}
+            >
+              <Text
+                style={[
+                  styles.returnButtonText,
+                  { fontSize: sw(16), color: "#FFFFFF" },
+                ]}
+              >
+                {isCancelled ? "Cancelled" : isCancelling ? "Cancelling..." : "Cancel"}
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Return", { order, orderId })}
+            style={[
+              styles.returnButton,
+              {
+                height: sh(48),
+                borderRadius: 1000,
+                backgroundColor: isDark ? "#F9FAFB" : "#111827",
+              },
+            ]}
+            activeOpacity={0.85}
+          >
+            <Text
+              style={[
+                styles.returnButtonText,
+                { fontSize: sw(16), color: isDark ? "#111827" : "#FFFFFF" },
+              ]}
+            >
+              Return
+            </Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -839,4 +985,18 @@ const styles = StyleSheet.create({
   },
   summaryLabel: { fontFamily: "Arial", flex: 1 },
   summaryAmount: { fontFamily: "Arial", textAlign: "right" },
+  returnButton: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  returnButtonText: {
+    fontFamily: "Arial",
+    fontWeight: "700",
+    lineHeight: 24,
+  },
+  cancelNoteText: {
+    fontFamily: "Arial",
+    fontWeight: "400",
+    lineHeight: 16,
+  },
 });

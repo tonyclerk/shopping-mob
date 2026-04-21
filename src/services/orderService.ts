@@ -1,12 +1,12 @@
 import {
-  collection,
-  addDoc,
-  getDocs,
-  deleteDoc,
-  doc,
-  getDoc,
+    addDoc,
+    collection,
+    deleteDoc,
+    doc,
+    getDoc,
+    getDocs,
 } from "firebase/firestore";
-import { db, auth } from "./firebase";
+import { auth, db } from "./firebase";
 
 type PlaceOrderInput = {
   subtotal?: number;
@@ -56,7 +56,7 @@ export const placeOrder = async (pricing: PlaceOrderInput = {}) => {
 
   const calculatedSubtotal = items.reduce(
     (sum: number, item: any) => sum + item.price * item.quantity,
-    0
+    0,
   );
   const subtotal = Number(pricing.subtotal ?? calculatedSubtotal);
   const shippingCost = Number(pricing.shippingCost ?? 0);
@@ -85,5 +85,58 @@ export const placeOrder = async (pricing: PlaceOrderInput = {}) => {
   return {
     id: orderRef.id,
     orderNumber,
+  };
+};
+
+type SubmitReturnOrExchangeInput = {
+  type: "exchange" | "return";
+  items: any[];
+  reason: string;
+  orderId: string;
+  order?: any;
+};
+
+export const submitReturnOrExchange = async (
+  input: SubmitReturnOrExchangeInput,
+) => {
+  const user = auth.currentUser;
+  if (!user) throw new Error("User not logged in");
+
+  const { type, items, reason, orderId, order } = input;
+  const disputeId = `DSP-${Date.now().toString().slice(-6)}`;
+
+  const disputeData = {
+    disputeId,
+    type: "product issue",
+    orderId,
+    userId: user.uid,
+    items,
+    reason,
+    action: type,
+    status: "pending",
+    createdAt: new Date(),
+    metadata: {
+      orderNumber: order?.orderNumber || "N/A",
+      totalItems: items.length,
+      totalValue: items.reduce(
+        (sum: number, item: any) =>
+          sum + (item.price || 0) * (item.quantity || 1),
+        0,
+      ),
+    },
+  };
+
+  // Add to root-level disputes collection
+  const rootDispute = await addDoc(collection(db, "disputes"), disputeData);
+
+  // Also add to user's nested disputes collection
+  await addDoc(collection(db, "users", user.uid, "disputes"), disputeData);
+
+  return {
+    id: rootDispute.id,
+    disputeId,
+    action: type,
+    itemCount: items.length,
+    status: "pending",
   };
 };
